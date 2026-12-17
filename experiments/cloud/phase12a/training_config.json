@@ -1,0 +1,21 @@
+{
+  "repo_id": "Qwen/Qwen3-VL-2B-Instruct",
+  "revision": "89644892e4d85e24eaac8bacfd4f463576704203",
+  "precision": "fp16",
+  "attention": "sdpa",
+  "image_edge": 640,
+  "minimum_image_pixels": 65536,
+  "max_sequence_length": 768,
+  "minimum_free_gpu_gib": 10,
+  "seed": 42,
+  "epochs": 3,
+  "batch_size": 1,
+  "gradient_accumulation": 8,
+  "learning_rate": 0.0001,
+  "lora_rank": 8,
+  "lora_alpha": 16,
+  "lora_dropout": 0.05,
+  "smoke_images": 12,
+  "smoke_gradient_accumulation": 4,
+  "smoke_validation_images": 8
+}
