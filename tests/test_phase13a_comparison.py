@@ -1,0 +1,112 @@
+from contextlib import closing
+import json
+from pathlib import Path
+import sqlite3
+from tempfile import TemporaryDirectory
+from unittest import TestCase
+from unittest.mock import Mock
+
+from backend.config import Settings
+from src.bridge_inspection.retrieval.references import EngineeringReference, RetrievalResult
+from api_fixtures import ORIGIN, authenticated_client, seed, sign_in, transport
+from test_inspection_api import synthetic_png
+
+
+def reference(position="review"):
+    return EngineeringReference("Fixture guideline", "https://example.test/guideline", "Section 5", source_id="fixture",
+                                excerpt="Review visible concrete loss.", damage_types=("spalling",),
+                                review_topic="spalling", review_position=position)
+
+
+class ComparisonApiTests(TestCase):
+    def setUp(self):
+        temporary = TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        root = Path(temporary.name)
+        self.settings = Settings(database=root / "history.sqlite3", knowledge_index=root / "missing-index")
+
+    def create(self, client):
+        response = client.post("/api/inspections", files={"file": ("fixture.png", synthetic_png())})
+        self.assertEqual(response.status_code, 201, response.text)
+        return response.json()["report"]
+
+    def compare(self, client, a, b):
+        return client.get("/api/inspections/compare", params={"first_id": a["inspection_id"], "second_id": b["inspection_id"]})
+
+    def mock_model_report(self, report, grade):
+        report.update(run_kind="model", inference_mode="hosted_cuda", retrieved_engineering_references=[])
+        report["visual_severity"]["level"] = grade
+        report["vision"]["observation"].update(visible_evidence="Localized concrete loss is visible.")
+        with closing(sqlite3.connect(self.settings.database)) as db:
+            with db:
+                db.execute("UPDATE inspections SET report_json = ? WHERE inspection_id = ?", (json.dumps(report), report["inspection_id"]))
+
+    def ready_retrieval(self, client, retrieval):
+        service = client.app.state.service
+        service.knowledge = service.knowledge.model_copy(update={"embedding_state": "ready"})
+        service.retriever = Mock()
+        service.retriever.retrieve.return_value = retrieval
+        return service.retriever.retrieve
+
+    def test_priority_grades_tie_uncertainty_and_preserved_observation(self):
+        with authenticated_client(self.settings) as client:
+            first, second = self.create(client), self.create(client)
+            retrieve = self.ready_retrieval(client, RetrievalResult("retrieved", "Fixture context", (reference(),)))
+            for left, right, status, winner in (
+                ("Low", "High", "suggested", second), ("Moderate", "High", "suggested", second),
+                ("High", "Low", "suggested", first), ("High", "High", "tie", None),
+                ("Uncertain", "High", "review_required", None),
+            ):
+                with self.subTest(left=left, right=right):
+                    self.mock_model_report(first, left)
+                    self.mock_model_report(second, right)
+                    response = self.compare(client, first, second)
+                    self.assertEqual(response.status_code, 200, response.text)
+                    payload = response.json()
+                    self.assertEqual(payload["status"], status)
+                    self.assertEqual(payload["higher_review_priority"], winner and winner["inspection_id"])
+                    self.assertEqual([finding["level"] for finding in payload["inspections"]], [left, right])
+                    self.assertEqual(payload["inspections"][0]["citations"][0]["locator"], "Section 5")
+                    self.assertEqual(payload["inspections"][0]["visual_extent"], "Localized")
+                    self.assertTrue(payload["human_inspector_review_required"])
+            self.assertEqual(retrieve.call_count, 10)
+
+    def test_missing_unrelated_and_conflicting_rag_evidence(self):
+        from dataclasses import replace
+
+        with authenticated_client(self.settings) as client:
+            first, second = self.create(client), self.create(client)
+            self.mock_model_report(first, "Low")
+            self.mock_model_report(second, "High")
+            response = self.compare(client, first, second)
+            self.assertEqual(response.json()["status"], "review_required")
+            retrieve = self.ready_retrieval(client, RetrievalResult("retrieved", "Unrelated fixture", (
+                replace(reference(), damage_types=("crack",)), replace(reference(), provenance="synthetic"),
+            )))
+            self.assertEqual(self.compare(client, first, second).json()["status"], "review_required")
+            retrieve.side_effect = [RetrievalResult("retrieved", "Fixture", (reference(position),))
+                                    for position in ("review", "defer")]
+            payload = self.compare(client, first, second).json()
+            self.assertEqual(payload["status"], "review_required")
+            self.assertIn("conflicting", payload["reason"])
+
+    def test_synthetic_duplicate_and_unauthorized_access(self):
+        with authenticated_client(self.settings) as client:
+            first, second = self.create(client), self.create(client)
+            retrieve = self.ready_retrieval(client, RetrievalResult("retrieved", "Fixture", (reference(),)))
+            payload = self.compare(client, first, second).json()
+            self.assertEqual(payload["status"], "review_required")
+            self.assertIsNone(payload["higher_review_priority"])
+            self.assertTrue(all(item["run_kind"] == "synthetic" for item in payload["inspections"]))
+            self.assertEqual(self.compare(client, first, first).json()["error"]["code"], "duplicate_inspection")
+            seed(client.app.state.auth, "other-engineer@example.test")
+            seed(client.app.state.auth, "admin-fixture@example.test", role="administrator")
+            with transport(client.app, headers={"Origin": ORIGIN}) as other:
+                self.assertEqual(self.compare(other, first, second).status_code, 401)
+                sign_in(other, "other-engineer@example.test")
+                own = self.create(other)
+                self.assertEqual(self.compare(other, own, first).status_code, 404)
+                self.assertEqual(self.compare(other, first, own).status_code, 404)
+                sign_in(other, "admin-fixture@example.test")
+                self.assertEqual(self.compare(other, first, second).status_code, 403)
+            retrieve.assert_not_called()
