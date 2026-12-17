@@ -1,0 +1,12 @@
+{
+  "source_filename": "phase11g_hosted_result.json",
+  "source_sha256": "0783ac45c4ec45e9e2252175b7bbe38e1e9c025f0d63ac32db8a0cc2758a129f",
+  "responses": [
+    "crack, spalling, exposed_reinforcement, no_visible_damage, uncertain",
+    "Component: concrete wall\nDamage: spalling, crack, exposed_reinforcement\nLocation: vertical joint between two concrete sections\nEvidence: The image shows a vertical crack running through the concrete. There is visible spalling on the surface, with loose material and debris. The crack appears to be in the middle of the joint, and the exposed reinforcement is visible through the damaged concrete. The concrete surface is uneven and shows signs of deterioration.\nUncertainty: The extent of the spalling and the condition of the exposed reinforcement are not fully clear due to the angle and resolution of the image."
+  ],
+  "legacy_reasons": [
+    "Expected five distinct inspection fields and no extra text.",
+    "The model gave a definite label alongside an uncertainty reason."
+  ]
+}
