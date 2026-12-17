@@ -1,0 +1,20 @@
+{
+  "protocol": "phase14f-v1",
+  "cohort": {"positives_per_selection_class": 2, "negative_images": 2, "ambiguous_images": 2, "seed": "bridgeinspect-phase14f-final-v1"},
+  "integration_gate": {
+    "independent_min_images": 12,
+    "independent_final_micro_precision_min": 0.8,
+    "independent_final_micro_recall_min": 0.5,
+    "independent_supported_true_positives_min_per_class": 1,
+    "independent_any_positive_abstention_counts_as_a_miss": true,
+    "original_crack_requires_crack_and_no_supported_spalling": true,
+    "original_spalling_requires_spalling_and_exposed_reinforcement": true,
+    "valid_structured_reply_fraction_min": 0.95,
+    "median_inspection_seconds_max": 35,
+    "application_resident_cpu_inspection_required": true,
+    "application_available_ram_floor_gib": 1,
+    "frontend_and_backend_regressions_required": true
+  },
+  "unknown_references": "Excluded from metrics and reported as unknown even when a model proposes a finding.",
+  "positive_calls": "Only Supported contributes a final positive. Uncertain and rejected assertions without verified negative coverage are abstentions. Report these separately and include abstentions on reference positives in recall misses."
+}
