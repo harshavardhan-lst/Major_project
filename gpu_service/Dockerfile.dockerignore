@@ -1,0 +1,15 @@
+**
+!gpu_service/
+!gpu_service/main.py
+!gpu_service/runtime.py
+!gpu_service/requirements.txt
+!src/
+!src/bridge_inspection/
+!src/bridge_inspection/**/*.py
+!src/bridge_inspection/*.py
+!experiments/
+!experiments/cloud/
+!experiments/cloud/phase5_5/
+!experiments/cloud/phase5_5/colab_pilot.py
+!experiments/cloud/phase5_7/
+!experiments/cloud/phase5_7/qwen_adapter.py
