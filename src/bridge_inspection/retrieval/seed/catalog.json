@@ -1,0 +1,95 @@
+{
+  "records": [
+    {
+      "source_id": "fhwa-ltbp-concrete",
+      "title": "Concrete Deterioration (FHWA-HRT-16-007)",
+      "author": "Federal Highway Administration",
+      "year": 2016,
+      "source_url": "https://www.fhwa.dot.gov/publications/research/infrastructure/structures/ltbp/16007/045.cfm",
+      "locator": "FLD-DC-VIC-001 §§ 3.1–3.5",
+      "category": "general_knowledge",
+      "damage_types": [],
+      "text": "The LTBP concrete protocol associates defects with a uniquely identified element and a local coordinate origin. It refers deck assessment to the deck grid and calls for a photo log and supplementary sketches as needed.",
+      "verification_status": "verified",
+      "usage_terms": "Attributed paraphrase of publicly accessible FHWA research protocol. Archived guidance."
+    },
+    {
+      "source_id": "fhwa-ltbp-deck-spalls",
+      "title": "Concrete Deck—Spalls and Delamination (FHWA-HRT-16-007)",
+      "author": "Federal Highway Administration",
+      "year": 2016,
+      "source_url": "https://www.fhwa.dot.gov/publications/research/infrastructure/structures/ltbp/16007/047.cfm",
+      "locator": "FLD-DC-VIC-003 § 1.1",
+      "category": "guideline",
+      "damage_types": ["spalling"],
+      "text": "For concrete bridge decks, the LTBP protocol records the description and location of spalls and delaminations. The section applies to the deck and should be read with the rest of its field protocol.",
+      "verification_status": "verified",
+      "usage_terms": "Attributed paraphrase of publicly accessible FHWA research protocol. Archived guidance."
+    },
+    {
+      "source_id": "fhwa-ltbp-structural-concrete-spalls",
+      "title": "Concrete Superstructure and Substructure—Spalls and Delaminations (FHWA-HRT-16-007)",
+      "author": "Federal Highway Administration",
+      "year": 2016,
+      "source_url": "https://www.fhwa.dot.gov/publications/research/infrastructure/structures/ltbp/16007/048.cfm",
+      "locator": "FLD-DC-VIC-004 §§ 3.4–3.6",
+      "category": "guideline",
+      "damage_types": ["spalling", "exposed_reinforcement"],
+      "text": "For spalling on a concrete face, the LTBP field protocol documents the affected component, the location and extent of each area, and photographs or sketches. When reinforcing steel is visibly exposed, the field record captures its location and exposed length separately.",
+      "verification_status": "verified",
+      "usage_terms": "Attributed paraphrase of publicly accessible FHWA research protocol. Archived guidance."
+    },
+    {
+      "source_id": "fhwa-ltbp-steel-corrosion",
+      "title": "Steel Superstructure—Corrosion (FHWA-HRT-16-007)",
+      "author": "Federal Highway Administration",
+      "year": 2016,
+      "source_url": "https://www.fhwa.dot.gov/publications/research/infrastructure/structures/ltbp/16007/042.cfm",
+      "locator": "FLD-DC-VIS-002 §§ 3.1–3.5",
+      "category": "guideline",
+      "damage_types": ["corrosion"],
+      "text": "This field protocol records corroded areas relative to identified steel elements and documents pitting, coating deterioration and photographs. Where field examination reveals section loss, a separate section-loss protocol applies.",
+      "verification_status": "verified",
+      "usage_terms": "Attributed paraphrase of publicly accessible FHWA research protocol. Archived guidance."
+    },
+    {
+      "source_id": "fhwa-ltbp-concrete-cracks",
+      "title": "Concrete—Cracking (FHWA-HRT-16-007)",
+      "author": "Federal Highway Administration",
+      "year": 2016,
+      "source_url": "https://www.fhwa.dot.gov/publications/research/infrastructure/structures/ltbp/16007/049.cfm",
+      "locator": "FLD-DC-VIC-005 §§ 3.1–3.5.6",
+      "category": "guideline",
+      "damage_types": ["crack"],
+      "text": "The LTBP concrete crack field protocol relates crack locations to deck coordinates or identified concrete elements. It documents applicable cracks with photographs and field measurements of length, orientation and opening.",
+      "verification_status": "verified",
+      "usage_terms": "Attributed paraphrase of publicly accessible FHWA research protocol. Archived guidance."
+    },
+    {
+      "source_id": "ntsb-fern-hollow-24-02",
+      "title": "Collapse of the Fern Hollow Bridge, Pittsburgh, Pennsylvania (HIR-24-02)",
+      "author": "National Transportation Safety Board",
+      "year": 2024,
+      "source_url": "https://www.ntsb.gov/investigations/accidentreports/reports/hir2402.pdf#page=121",
+      "locator": "§ 3.1, finding 6 (printed p. 101)",
+      "category": "historical_case",
+      "damage_types": ["corrosion"],
+      "text": "In this investigation, the NTSB identified deficiencies in field assessment of steel corrosion, including how remaining material was quantified and how the findings were carried into further structural review. This finding concerns the Fern Hollow Bridge investigation.",
+      "verification_status": "verified",
+      "usage_terms": "Attributed paraphrase of NTSB report text. The NTSB website policy distinguishes government-authored report text from third-party imagery."
+    },
+    {
+      "source_id": "india-nhvi-4320-3",
+      "title": "Periodic Inspection and Maintenance of Highway Structures on National Highways",
+      "author": "Government of India, Ministry of Shipping and Transport (Roads Wing), hosted by MoRTH",
+      "year": 1983,
+      "source_url": "https://morth.nic.in/sites/default/files/comprehensive_compendium_circular/4320.3%20-%202.3.83.pdf",
+      "locator": "Circular 4320.3, No. NHVI-67 (29)/76, § 1.4",
+      "category": "guideline",
+      "damage_types": [],
+      "text": "The historical circular describes planning the inspection by component, using a checklist to avoid omissions and keeping a record of deterioration over successive inspections. Confirm current Indian requirements with the relevant authority.",
+      "verification_status": "verified",
+      "usage_terms": "Short attributed paraphrase of an official archived circular. Source text and figures are excluded from distribution."
+    }
+  ]
+}
