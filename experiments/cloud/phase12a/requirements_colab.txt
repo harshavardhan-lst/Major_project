@@ -1,0 +1,6 @@
+accelerate==1.16.0
+huggingface-hub==1.33.0
+Pillow==13.0.0
+peft==0.22.0
+safetensors==0.8.0
+transformers==5.24.1
