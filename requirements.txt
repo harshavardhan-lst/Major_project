@@ -1,0 +1,9 @@
+# Install the pinned torch build from the official CPU index first (see README.md).
+torch==2.15.0+cpu
+transformers==5.26.0
+pillow==13.0.0
+accelerate==1.16.0
+safetensors==0.8.0
+numpy==2.4.6
+filelock==4.3.3
+setuptools==84.2.1
