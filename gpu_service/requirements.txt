@@ -1,0 +1,9 @@
+accelerate==1.16.0
+fastapi==0.166.0
+httpx==0.29.0
+huggingface-hub==1.33.0
+pillow==13.0.0
+psutil==5.9.5
+safetensors==0.8.0
+transformers==5.24.1
+uvicorn==0.56.0
