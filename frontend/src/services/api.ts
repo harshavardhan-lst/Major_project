@@ -24,6 +24,9 @@ async function request<T>(path: string, decode: (response: Response) => Promise<
       if (response.status === 404 && response.headers.get('x-vercel-error') === 'NOT_FOUND' && !body?.error?.code) {
         throw new ApiError('The inspection backend is not connected to this deployment.', 'api_not_connected', 404)
       }
+      if (path.startsWith('/auth/') && !body?.error?.code && [502, 503, 504].includes(response.status)) {
+        throw new ApiError('The sign-in server is unavailable. Start the backend and try again.', 'auth_unavailable', response.status)
+      }
       if (response.status === 401 && !['/auth/login', '/auth/me'].includes(path)) {
         window.dispatchEvent(new Event(sessionExpired))
       }
