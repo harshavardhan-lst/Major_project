@@ -412,3 +412,5 @@ svg { flex-shrink: 0; }
   .dashboard-hero { background-image:linear-gradient(90deg,#fff 5%,#fffffff2 60%,#ffffffbd),url('/bridge-viaduct.webp'); }
 }
 @media(max-width:375px) { .portal-nav { flex-wrap:wrap; gap:8px; padding-block:10px; } }
+.portal-intro { position:relative; isolation:isolate; overflow:hidden; }
+.portal-intro::after { content:""; position:absolute; pointer-events:none; z-index:-1; right:-6%; bottom:-3%; width:66%; height:24%; opacity:.14; background:url('./assets/viaduct-elevation.svg') right bottom / contain no-repeat; }

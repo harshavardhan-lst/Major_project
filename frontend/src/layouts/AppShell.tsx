@@ -1,6 +1,6 @@
 import { Activity, BookOpen, ChevronRight, ClipboardList, FlaskConical, Info, Landmark, LayoutDashboard, LogOut, Menu, Plus, Scale, ShieldCheck, UserRound, X } from 'lucide-react'
 import { useState } from 'react'
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Link, NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom'
 import { useResource } from '../hooks/useResource'
 import { useAuth } from '../hooks/useAuth'
 import { SystemContext, useSystemInfo } from '../hooks/useSystem'
@@ -16,6 +16,7 @@ const inspectionNavigation = [
 
 export default function AppShell() {
   const auth = useAuth()
+  const navigate = useNavigate()
   const isAdmin = auth.session?.user.role === 'administrator'
   const home = isAdmin ? '/admin' : '/'
   const navigation = [
@@ -54,7 +55,7 @@ export default function AppShell() {
               <Icon size={19} strokeWidth={1.8} /><span>{label}</span>
             </NavLink>)}
         </nav>
-        <button type="button" className="nav-link signout-link" data-leaves-inspection onClick={() => void auth.logout()}><LogOut size={19} /> Sign out</button>
+        <button type="button" className="nav-link signout-link" data-leaves-inspection onClick={() => { void auth.logout(); navigate('/login', { replace: true }) }}><LogOut size={19} /> Sign out</button>
         <div className="sidebar-footer">
           <span className="sidebar-footer-icon"><Activity size={18} /></span>
           <div><strong>Inference mode</strong><small>{info.data ? modeLabels[info.data.inference_mode] : apiNotConnected ? 'Unavailable in preview' : 'Awaiting backend status'}</small></div>

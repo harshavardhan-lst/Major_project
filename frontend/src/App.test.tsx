@@ -134,7 +134,7 @@ describe('inspection workspace', () => {
     open('/inspections/new')
     const first = await screen.findByLabelText('Choose image A')
     const second = screen.getByLabelText('Choose image B')
-    fireEvent.change(first, { target: { files: [photo(1)] } })
+    fireEvent.drop(first.closest('label')!, { dataTransfer: { files: [photo(1)] } })
     fireEvent.change(second, { target: { files: [photo(1)] } })
     await screen.findByText('Choose two different photographs.')
     const submit = screen.getByRole('button', { name: 'Analyze both images' }) as HTMLButtonElement
@@ -511,7 +511,7 @@ describe('inspection workspace', () => {
     vi.spyOn(api, 'page').mockRejectedValue(error)
     vi.spyOn(api, 'statistics').mockRejectedValue(error)
     open('/')
-    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: /Bridge inspection.*assessment/i })).toBeTruthy()
     expect(await screen.findByText('The inspection backend is not connected to this deployment.')).toBeTruthy()
     expect(api.page).not.toHaveBeenCalled()
     expect(api.statistics).not.toHaveBeenCalled()

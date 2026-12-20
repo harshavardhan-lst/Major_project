@@ -16,10 +16,10 @@ import Admin from './pages/Admin'
 import type { Role } from './types/api'
 
 function ProtectedWorkspace() {
-  const { session, checking, expired, logoutFailed } = useAuth()
+  const { session, checking, expired, logoutFailed, issue } = useAuth()
   const { pathname } = useLocation()
   if (checking) return <main className="account-screen"><LoadingBlock label="Checking session" /></main>
-  if (!session && pathname === '/' && !expired && !logoutFailed) return <Landing />
+  if (!session && pathname === '/' && !expired && !logoutFailed) return <Landing issue={issue} />
   if (!session) return <Navigate to="/login" replace />
   return <AppShell key={session.user.user_id} />
 }
