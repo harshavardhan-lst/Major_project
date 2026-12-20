@@ -245,6 +245,10 @@ def main():
             frontend = ROOT / "frontend/dist"
             app.mount("/assets", StaticFiles(directory=frontend / "assets"))
 
+            @app.get("/bridge-viaduct.webp")
+            def portal_photo():
+                return FileResponse(frontend / "bridge-viaduct.webp")
+
             @app.get("/")
             @app.get("/login")
             @app.get("/register")

@@ -101,7 +101,7 @@ export default function CompareInspections() {
             const other = side === 'A' ? second : first
             const options = current && !rows.some((row) => row.inspection_id === current.inspection_id) ? [current, ...rows] : rows
             return <label key={side}>Inspection {side}
-              <select value={current?.inspection_id ?? ''} onChange={(event) => select(event.target.value, side)}>
+              <select aria-label={`Inspection ${side}`} value={current?.inspection_id ?? ''} onChange={(event) => select(event.target.value, side)}>
                 <option value="">Select a saved inspection</option>
                 {options.map((row) => <option key={row.inspection_id} value={row.inspection_id} disabled={row.inspection_id === other?.inspection_id}>{optionLabel(row)}</option>)}
               </select>

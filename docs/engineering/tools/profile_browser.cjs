@@ -41,6 +41,12 @@ async function main() {
       await page.getByRole('button', { name: 'Sign out' }).click()
       await page.getByRole('heading', { name: 'Sign in' }).waitFor()
     }
+    await page.goto(origin)
+    await page.getByRole('link', { name: 'Enter workspace' }).waitFor()
+    await capture('00-landing.png')
+    await page.getByRole('link', { name: 'Request access' }).click()
+    await page.getByLabel('Full name').waitFor()
+    await capture('00-register.png')
     await page.goto(origin + '/inspections/new')
     const anonymous = await browserRequest.post(origin + '/api/inspections', {
       headers: { Origin: origin }, multipart: { file: fs.createReadStream(fixture) },
@@ -136,6 +142,21 @@ async function main() {
     }
     await nav.getByRole('link', { name: 'Inspection history' }).click()
     await page.getByRole('row', { name: /Reviewed/ }).waitFor()
+    await capture('09-history.png')
+    await nav.getByRole('link', { name: 'Compare inspections' }).click()
+    await capture('10-comparison-selectors.png')
+    const firstSelect = page.getByLabel('Inspection A', { exact: true })
+    await firstSelect.locator('option').nth(2).waitFor({ state: 'attached' })
+    await firstSelect.selectOption({ index: 2 })
+    await page.getByLabel('Inspection B', { exact: true }).selectOption({ index: 3 })
+    await page.getByRole('button', { name: 'Compare', exact: true }).click()
+    await page.getByText('Human engineer review required.').waitFor()
+    await capture('10-comparison.png')
+    for (const [label, file] of [['Your account','11-profile'],['Knowledge base','12-knowledge'],['About project','13-about']]) {
+      await nav.getByRole('link', { name: label }).click()
+      await page.getByRole('heading', { name: label, exact: true }).waitFor()
+      await capture(file + '.png')
+    }
     await nav.getByRole('link', { name: 'Dashboard' }).click()
     await page.getByText('4 synthetic · 0 model').waitFor()
     timings.page_errors = errors.length
@@ -175,6 +196,7 @@ async function main() {
     await page.getByText(users.engineer_a.email, { exact: false }).waitFor()
     assert.equal(await nav.getByRole('link', { name: 'New inspection' }).count(), 0)
     assert.equal((await browserRequest.get(privatePath)).status(), 403)
+    await capture('14-administration.png')
     await page.getByRole('button', { name: 'Security events' }).click()
     await page.getByText(/Logout · Success/i).first().waitFor()
     assert.deepEqual(errors, [])
