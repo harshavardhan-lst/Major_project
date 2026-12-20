@@ -210,7 +210,7 @@ describe('inspection workspace', () => {
     expect(logout).toHaveBeenCalledTimes(1)
     history([])
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'other@example.test' } })
-    fireEvent.change(screen.getByLabelText('Passphrase'), { target: { value: 'test-passphrase-fixture' } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'test-passphrase-fixture' } })
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
     expect(await screen.findByRole('heading', { name: 'Inspection dashboard' })).toBeTruthy()
     expect(login).toHaveBeenCalledTimes(1)

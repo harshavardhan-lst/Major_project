@@ -65,27 +65,26 @@ export function SignIn({ register = false }: { register?: boolean }) {
   }
 
   return <main className="account-screen">
-    <div className="account-layout">
-      <aside className="account-image" aria-label="Infrastructure photography"><span>Concrete viaduct ? Substructure</span></aside>
-      <section className="account-card" aria-label={register ? 'Registration' : 'Sign in'}>
+      <section className="account-card auth-panel" aria-label={register ? 'Registration' : 'Sign in'}>
         <Link to="/" className="account-brand"><span className="brand-icon"><Landmark size={22} aria-hidden="true" /></span> BridgeInspect AI</Link>
         <h1>{register ? 'Register as an engineer' : 'Sign in'}</h1>
-        <p>{register ? 'An administrator reviews new accounts before granting workspace access.' : 'Access your bridge inspection workspace.'}</p>
+        {register && <p>An administrator reviews new account requests.</p>}
         {auth.checking ? <LoadingBlock label="Checking session" /> : <>
           {auth.expired && <p role="status">Your session ended. Sign in to continue.</p>}
-          {auth.issue && <ErrorNotice message={auth.issue} retry={auth.logoutFailed ? auth.logout : auth.refresh} />}
+          {auth.issue && !error && <ErrorNotice message={auth.issue} retry={auth.logoutFailed ? auth.logout : auth.refresh} />}
           {googleStatus && Object.hasOwn(googleMessages, googleStatus) && <p className="account-feedback" role="status">{googleMessages[googleStatus]}</p>}
           {error && <ErrorNotice message={error} />}
-          {!auth.logoutFailed && google.data?.enabled && <>
-            <button className="account-google" type="button" disabled={busy || googleBusy} onClick={() => void startGoogle()}>
+          {!auth.logoutFailed && <>
+            <button className="account-google" type="button" disabled={busy || googleBusy || !google.data?.enabled} aria-describedby={google.data?.enabled ? undefined : 'google-status'} onClick={() => void startGoogle()}>
               <img src={googleLogo} alt="" width="20" height="20" /> {googleBusy ? 'Opening Google...' : 'Continue with Google'}
             </button>
+            {!google.data?.enabled && <small id="google-status">{google.loading ? 'Checking Google sign-in…' : 'Google sign-in is unavailable. Use email and password.'}</small>}
             <div className="account-divider">or use email</div>
           </>}
           {!auth.logoutFailed && <form onSubmit={(event) => void submit(event)} className="account-form">
             {register && <label>Full name<input name="name" autoComplete="name" required minLength={2} maxLength={120} /></label>}
             <label>Email<input name="email" type="email" autoComplete="username" required maxLength={254} /></label>
-            <label>Passphrase<input name="password" type="password" autoComplete={register ? 'new-password' : 'current-password'}
+            <label>Password<input name="password" type="password" autoComplete={register ? 'new-password' : 'current-password'}
               required minLength={register ? 15 : 1} maxLength={128} /></label>
             {register && <small>Use 15 to 128 characters.</small>}
             {feedback && <p role="status">{feedback}</p>}
@@ -94,7 +93,6 @@ export function SignIn({ register = false }: { register?: boolean }) {
           <Link className="text-link" to={register ? '/login' : '/register'}>{register ? 'Back to sign in' : 'Register as an engineer'}</Link>
         </>}
       </section>
-    </div>
   </main>
 }
 

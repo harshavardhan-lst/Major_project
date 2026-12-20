@@ -414,3 +414,7 @@ svg { flex-shrink: 0; }
 @media(max-width:375px) { .portal-nav { flex-wrap:wrap; gap:8px; padding-block:10px; } }
 .portal-intro { position:relative; isolation:isolate; overflow:hidden; }
 .portal-intro::after { content:""; position:absolute; pointer-events:none; z-index:-1; right:-6%; bottom:-3%; width:66%; height:24%; opacity:.14; background:url('./assets/viaduct-elevation.svg') right bottom / contain no-repeat; }
+.account-screen:has(.auth-panel) { background:#f5f6f8; }
+.account-card.auth-panel { width:min(100%, 26rem); padding:clamp(22px, 5vw, 36px); background:white; border:1px solid var(--border); border-radius:10px; }
+.auth-panel small { color:var(--muted); }
+.auth-panel .account-google:disabled { cursor:default; }

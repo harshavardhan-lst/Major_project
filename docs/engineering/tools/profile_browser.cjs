@@ -33,7 +33,7 @@ async function main() {
     async function login(user, destination) {
       await page.getByRole('heading', { name: 'Sign in' }).waitFor()
       await page.getByLabel('Email').fill(user.email)
-      await page.getByLabel('Passphrase').fill(user.password)
+      await page.getByLabel('Password').fill(user.password)
       await page.getByRole('button', { name: 'Sign in' }).click()
       await page.getByRole('heading', { name: destination }).waitFor()
     }
