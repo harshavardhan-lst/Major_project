@@ -1,8 +1,9 @@
-import { Navigate, Outlet, Route, Routes, useOutletContext } from 'react-router-dom'
+import { Navigate, Outlet, Route, Routes, useOutletContext, useLocation } from 'react-router-dom'
 import { EmptyState, LoadingBlock } from './components/ui'
 import { useAuth } from './hooks/useAuth'
 import AuthProvider from './layouts/AuthProvider'
 import AppShell from './layouts/AppShell'
+import Landing from './pages/Landing'
 import About from './pages/About'
 import Dashboard from './pages/Dashboard'
 import CompareInspections from './pages/CompareInspections'
@@ -15,8 +16,10 @@ import Admin from './pages/Admin'
 import type { Role } from './types/api'
 
 function ProtectedWorkspace() {
-  const { session, checking } = useAuth()
+  const { session, checking, expired, logoutFailed } = useAuth()
+  const { pathname } = useLocation()
   if (checking) return <main className="account-screen"><LoadingBlock label="Checking session" /></main>
+  if (!session && pathname === '/' && !expired && !logoutFailed) return <Landing />
   if (!session) return <Navigate to="/login" replace />
   return <AppShell key={session.user.user_id} />
 }

@@ -66,9 +66,9 @@ export function SignIn({ register = false }: { register?: boolean }) {
 
   return <main className="account-screen">
     <div className="account-layout">
-      <aside className="account-image" aria-hidden="true" />
+      <aside className="account-image" aria-label="Infrastructure photography"><span>Concrete viaduct ? Substructure</span></aside>
       <section className="account-card" aria-label={register ? 'Registration' : 'Sign in'}>
-        <div className="account-brand"><span className="brand-icon"><Landmark size={22} aria-hidden="true" /></span> BridgeInspect AI</div>
+        <Link to="/" className="account-brand"><span className="brand-icon"><Landmark size={22} aria-hidden="true" /></span> BridgeInspect AI</Link>
         <h1>{register ? 'Register as an engineer' : 'Sign in'}</h1>
         <p>{register ? 'An administrator reviews new accounts before granting workspace access.' : 'Access your bridge inspection workspace.'}</p>
         {auth.checking ? <LoadingBlock label="Checking session" /> : <>
