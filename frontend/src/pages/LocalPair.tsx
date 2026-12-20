@@ -1,3 +1,4 @@
+import { ImagePlus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { BusyLabel, ErrorNotice, PageHeading } from '../components/ui'
 import { api, errorText } from '../services/api'
@@ -10,6 +11,7 @@ interface Photo { file: File; key: string; digest: string; url: string }
 function PhotoInput({ side, disabled, info, onChange }: {
   side: string; disabled: boolean; info: SystemInfo; onChange: (photo?: Photo) => void
 }) {
+  const [dragging, setDragging] = useState(false)
   const [photo, setPhoto] = useState<Photo>()
   const [error, setError] = useState('')
   const version = useRef(0)
@@ -37,8 +39,20 @@ function PhotoInput({ side, disabled, info, onChange }: {
     <h2>Image {side}</h2>
     {photo && <div className="preview-box"><img src={photo.url} alt={`Preview of image ${side}`} />
       <div className="preview-meta"><strong>{photo.file.name}</strong></div></div>}
-    <label className="btn btn-secondary">{photo ? 'Replace' : 'Choose'} image {side}
-      <input className="sr-only" type="file" accept={acceptedImages} disabled={disabled}
+    <label className={`photo-drop ${dragging ? 'is-dragging' : ''}`}
+      onDragOver={event => { event.preventDefault(); if (!disabled) setDragging(true) }}
+      onDragLeave={() => setDragging(false)}
+      onDrop={event => {
+        event.preventDefault()
+        setDragging(false)
+        if (disabled) return
+        const files = event.dataTransfer.files
+        if (files.length === 1) void choose(files[0])
+        else setError('Drop one photograph in each image panel.')
+      }}>
+      <ImagePlus aria-hidden="true" size={24} />
+      <span>{photo ? 'Replace' : 'Choose'} image {side}</span><small aria-hidden="true">or drop a JPG or PNG here</small>
+      <input className="sr-only" type="file" aria-label={`${photo ? 'Replace' : 'Choose'} image ${side}`} accept={acceptedImages} disabled={disabled}
         onChange={event => {
           const file = event.target.files?.[0]
           if (file) void choose(file)

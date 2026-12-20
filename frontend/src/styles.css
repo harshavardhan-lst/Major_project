@@ -356,3 +356,59 @@ svg { flex-shrink: 0; }
 .signout-link { width: 100%; text-align: left; cursor: pointer; }
 .admin-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: start; gap: .85rem; padding: .85rem 0; border-top: 1px solid #e5ebf4; overflow-wrap: anywhere; }
 .admin-row code { font-size: .8rem; }
+/* Civil engineering portal */
+:root { color-scheme: light; --ink: #183b56; --blue: #183b56; --border: #e2e8f0; --muted: #506575; --orange: #e68a24; color: var(--ink); background: #f5f6f8; }
+.portal { max-width: 1520px; padding: 0 clamp(18px,5vw,84px) 52px; margin: auto; }
+.portal-nav,.portal-nav nav,.portal-brand { display:flex; align-items:center; }
+.portal-nav { justify-content:space-between; min-height:80px; border-bottom:1px solid #cbd4da; }
+.portal-nav nav { gap:clamp(10px,2vw,28px); font-weight:650; }
+.portal-brand { gap:10px; font-weight:770; font-size:clamp(16px,2vw,22px); letter-spacing:-.04em; }
+.portal-brand svg,.account-brand .brand-icon,.brand-icon { color:var(--ink); background:#fff0dc; }
+.portal-brand svg { box-sizing:content-box; padding:8px; border-radius:6px; }
+.portal-hero { display:grid; grid-template-columns:1fr 1.05fr; align-items:stretch; margin:clamp(24px,4vw,60px) 0; background:white; border:1px solid var(--border); }
+.portal-intro,.account-screen { background-color:#fafbfc; background-image:linear-gradient(#183b5609 1px,transparent 1px),linear-gradient(90deg,#183b5609 1px,transparent 1px); background-size:26px 26px; }
+.portal-intro { padding:clamp(24px,4vw,62px); display:flex; flex-direction:column; align-items:flex-start; justify-content:center; }
+.discipline { display:flex; align-items:center; gap:10px; font:650 12px/1.5 ui-monospace,monospace; letter-spacing:.08em; text-transform:uppercase; }
+.discipline::before { content:""; width:26px; height:3px; background:var(--orange); }
+.portal-intro h1 { font-size:clamp(40px,4.7vw,76px); font-weight:720; line-height:1.02; letter-spacing:-.055em; margin:23px 0 17px; }
+.portal-intro h1 span { color:var(--orange); }
+.portal-lead,.portal-capabilities p { color:var(--muted); line-height:1.65; max-width:50ch; }
+.portal-intro .btn { margin-top:26px; padding:13px 21px; }
+.portal-photo { margin:0; min-width:0; display:grid; grid-template-rows:minmax(0,1fr) auto; background:#edf0f2; }
+.portal-photo img { display:block; width:100%; height:100%; min-height:270px; object-fit:cover; }
+.portal-photo figcaption { background:white; padding:10px 14px; display:flex; flex-wrap:wrap; gap:6px 16px; justify-content:space-between; font-size:12px; }
+.portal-photo a { text-decoration:underline; }
+.portal-capabilities { display:grid; grid-template-columns:repeat(3,1fr); gap:18px; }
+.portal-capabilities article { border-top:2px solid var(--ink); padding:22px; background:white; }
+.portal-capabilities svg { margin-bottom:15px; }
+.portal-capabilities h2 { font-weight:680; font-size:20px; margin-bottom:6px; letter-spacing:-.035em; }
+.sidebar { background:#fff; color:var(--ink); border-right:1px solid var(--border); overflow-y:auto; }
+.brand-name,.sidebar-footer strong,.nav-active svg { color:var(--ink); }
+.brand-subtitle,.sidebar-footer small,.brand-name span { color:var(--muted); }
+.nav-link:hover,.nav-active { color:var(--ink); background:#edf2f4; }
+.nav-active { box-shadow:inset 3px 0 var(--orange); }
+.sidebar-footer { border-color:var(--border); }
+.sidebar-footer-icon,.metric-icon,.system-icon { background:#edf2f4; color:var(--ink); }
+.dashboard-hero { background-color:#fff; color:var(--ink); border:1px solid var(--border); background-image:linear-gradient(90deg,#fff 0%,#fff 43%,#ffffffdf 53%,transparent 75%),url('/bridge-viaduct.webp'); }
+.dashboard-hero p,.hero-context { color:var(--muted); }
+.btn-primary,.btn-hero { background:var(--ink); color:white; border-color:var(--ink); }
+.btn-primary:hover:not(:disabled),.btn-hero:hover { background:#28516d; color:#fff; }
+.panel,.dashboard-hero,.account-layout { border-radius:8px; }
+.page-heading { padding:10px 0 15px; border-bottom:1px solid #cad5db; }
+.page-heading h1 { letter-spacing:-.045em; }
+.account-layout { width:min(100%,64rem); box-shadow:0 8px 32px #183b5610; }
+.account-image { display:flex; align-items:flex-end; padding:28px; background: url('/bridge-viaduct.webp') 56% center / cover; }
+.account-image span { background:white; border-left:3px solid var(--orange); padding:9px 13px; font-size:13px; font-weight:650; }
+.photo-drop { display:grid; gap:4px; justify-items:center; align-content:center; text-align:center; padding:18px; min-height:116px; color:var(--ink); cursor:pointer; background:#f6f8f9; border:1px dashed #8c9fab; border-radius:6px; font-weight:650; }
+.photo-drop small { font-weight:400; color:var(--muted); }
+.photo-drop:focus-within,.photo-drop.is-dragging { outline:2px solid var(--ink); outline-offset:2px; background:#edf2f4; }
+.photo-drop:has(input:disabled) { cursor:wait; }
+.comparison-grid > .panel { border-top:3px solid #8095a2; }
+@media(max-width:710px) {
+  .portal-hero,.portal-capabilities { grid-template-columns:minmax(0,1fr); }
+  .portal-photo img { height:220px; min-height:0; }
+  .account-image { min-height:110px; padding:13px; background-position:center 40%; }
+  .portal-nav { min-height:68px; }
+  .dashboard-hero { background-image:linear-gradient(90deg,#fff 5%,#fffffff2 60%,#ffffffbd),url('/bridge-viaduct.webp'); }
+}
+@media(max-width:375px) { .portal-nav { flex-wrap:wrap; gap:8px; padding-block:10px; } }
