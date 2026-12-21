@@ -34,10 +34,18 @@ _APPEARANCE = {
 }
 
 
-def attribute_prompt(label):
-    return (
+def attribute_prompt(label, *, structured=False):
+    question = (
         f"{_QUESTIONS[label]} Consider only this finding on the visible surface. "
         "Use one small area, several separate areas, or most of the visible surface to describe extent. "
+    )
+    if structured:
+        return question + (
+            "Return JSON. Use uncertain for unclear fields. Give a short position in the image. "
+            "In evidence repeat that position and describe the material change and its spread "
+            "in your own words. No measurements or safety claims."
+        )
+    return question + (
         "Use these four lines. Use uncertain for any unclear field. No dimensions or safety claims.\n"
         "Extent: localized / distributed / widespread / uncertain\n"
         "Location: short relative location or uncertain\n"

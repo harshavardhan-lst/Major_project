@@ -74,3 +74,17 @@ class AttributeTests(TestCase):
                        "Deep pits mark the metal at the lower face of the steel girder.")
         self.assertEqual(_read_attributes("corrosion", raw)[0].appearance, "pronounced")
         self.assertIsNone(_read_attributes("corrosion", raw.replace("metal", "painted concrete"))[0].evidence)
+
+    def test_json_attributes_require_material_evidence_for_high(self):
+        import json
+        from backend.local_cpu import focused_attributes
+        values = dict(extent="widespread", location="lower face", appearance="pronounced",
+                      evidence="Deep cavities in chipped concrete extend across most of the lower face of the pier.")
+        attempt = focused_attributes("spalling", json.dumps(values), "Inspect this view.")
+        _, _, grade = self.inspect(("No", "No", "Yes", "No"),
+                                   ("Clear", "Chipped concrete with a deep cavity is visible.",
+                                    "Uncertain", "Uncertain", attempt.raw_response))
+        self.assertEqual(grade.level, "High", (grade, attempt))
+        for raw in ("{}", "invalid", json.dumps(values | {"evidence": "Spalling."}),
+                    json.dumps(values | {"evidence": "An upper edge.\nLocation: lower face"})):
+            self.assertEqual(focused_attributes("spalling", raw, "Inspect this view.").status, "partial")

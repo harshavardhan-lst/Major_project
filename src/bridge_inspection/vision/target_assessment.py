@@ -43,7 +43,7 @@ _SPAN = re.compile(
     rf"(?:(?:down|up) )?to (?:the )?(?:{_ZONE})(?: of (?:the |an? )?{_NAMED_PART})?\b", re.I,
 )
 _ZONE_CONTEXT = re.compile(
-    rf"\b(?:at|near|on|in|along|around) (?:the )?(?:{_ZONE})(?: of (?:the |an? )?{_NAMED_PART})?\b", re.I,
+    rf"\b(?:at|near|on|in|along|around|(?:across|over) (?:most|much) of) (?:the )?(?:{_ZONE})(?: of (?:the |an? )?{_NAMED_PART})?\b", re.I,
 )
 _NON_OBSERVATION = re.compile(r"\b(?:answer only|say uncertain|give no|caused by|due to|collapse|"
                               r"structural (?:failure|stability|strength)|should be closed|"
@@ -281,6 +281,12 @@ def enrich_target_vision(vision: VisionResult, review: TargetReview) -> tuple[Vi
                 scopes.pop(name, None)
         if unresolved:
             scopes["extent"] = "One or more target damage predictions remain unresolved for the overall inspection."
+        elif (scopes.get("extent") == "The crop and survey do not establish full-component extent."
+              and review.view_quality == "clear" and "identity" not in scopes
+              and all(item.visual_attributes and item.visual_extent != "Uncertain"
+                      and item.visual_severity.level != "Uncertain" for item in findings)):
+            # Focused full-frame observations establish spread on the photographed surface only.
+            scopes.pop("extent")
         if review.view_quality != "clear" and "image_quality" not in scopes:
             scopes["image_quality"] = "Surface visibility is limited or unresolved."
         observation = replace(observation, bridge_component=component, damage_location=location,

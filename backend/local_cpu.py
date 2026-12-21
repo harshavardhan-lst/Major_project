@@ -6,13 +6,35 @@ from types import SimpleNamespace
 from experiments.cloud.phase12a.model_io import prepared_image_with_dimensions
 from experiments.phase14b.cpu_smoke import PINS, ROOT, verified
 from experiments.phase14c.artifacts import ADAPTER_SHA256, hash_file
-from experiments.phase14d.evidence import attr_attempt, encoded_image
+from experiments.phase14d.evidence import (
+    APPEARANCE, EXTENT, TEXT, attr_attempt, encoded_image, enum, object_schema, strict_object,
+)
 from experiments.phase14d.validate import ADAPTER_FILE, ADAPTER_GGUF_SHA256
 from experiments.phase14f.validate_v2 import EchoGuardJob, copied_prompt
 from src.bridge_inspection.pipeline import InspectionPipeline
 from src.bridge_inspection.vision.remote_contract import QWEN_SPEC
+from src.bridge_inspection.vision.inspection import ObservationAttempt
 from src.bridge_inspection.vision.severity_attributes import attribute_prompt
 from src.bridge_inspection.vision.target_assessment import _read_attributes, assess_target_severity
+
+
+ATTRIBUTE_SCHEMA = object_schema({
+    "extent": enum(EXTENT), "location": TEXT, "appearance": enum(APPEARANCE), "evidence": TEXT,
+})
+
+
+def focused_attributes(label, raw, prompt):
+    try:
+        fields = strict_object(raw, ATTRIBUTE_SCHEMA["properties"])
+        if any(not isinstance(value, str) or len(value) > 150 or len(value.splitlines()) != 1
+               for value in fields.values()):
+            raise ValueError("Missing or invalid attribute text.")
+        if copied_prompt(fields["evidence"], prompt):
+            raise ValueError("The description repeats the question.")
+    except ValueError as error:
+        return attr_attempt(label, "", str(error))
+    lines = "\n".join(f"{key.capitalize()}: {fields[key]}" for key in ATTRIBUTE_SCHEMA["properties"])
+    return attr_attempt(label, lines, _read_attributes(label, lines)[1])
 
 
 class InspectionJob(EchoGuardJob):
@@ -29,19 +51,28 @@ class InspectionJob(EchoGuardJob):
         with self.server("switchable") as server:
             self.attest_switch(server, path)
             attempts = self.detect(server, path, row)
-            vision = self.evidence(server, row, image, attempts)
-            if row["survey"]["view"] != "clear" or row["survey"]["ambiguous"]:
-                return vision
-            validated = list(vision.attempts)
-            for label, finding in row["evidence_fusion"].items():
-                if finding["decision"] != "yes":
-                    continue
-                prompt = attribute_prompt(label)
-                raw = self.request(server, row, encoded_image(image), f"attributes_{label}", prompt, 100)["raw"]
-                if copied_prompt(raw, prompt):
-                    continue
-                validated.append(attr_attempt(label, raw, _read_attributes(label, raw)[1]))
+            return self.evidence(server, row, image, attempts)
+
+    def evidence(self, server, row, image, attempts):
+        vision = super().evidence(server, row, image, attempts)
+        validated = list(vision.attempts)
+        for request in row["requests"]:
+            stage = request["stage"]
+            if stage in ("blind_survey", "physical_clarification"):
+                reason = row.get("survey_error") if stage == "blind_survey" else row["checks"][stage].get("reason")
+                validated.append(ObservationAttempt(stage, request["raw"], "fallback" if reason else "parsed", reason))
+        if row["survey"]["view"] != "clear" or row["survey"]["ambiguous"]:
             return replace(vision, attempts=tuple(validated))
+        for label, finding in row["evidence_fusion"].items():
+            if finding["decision"] != "yes":
+                continue
+            prompt = attribute_prompt(label, structured=True)
+            raw = self.request(server, row, encoded_image(image), f"attributes_{label}", prompt, 128,
+                               schema=ATTRIBUTE_SCHEMA)["raw"]
+            attempt = focused_attributes(label, raw, prompt)
+            validated.append(replace(attempt, prompt_variant=f"raw_attributes_{label}", raw_response=raw))
+            validated.append(attempt)
+        return replace(vision, attempts=tuple(validated))
 
 
 class LocalCPU:
