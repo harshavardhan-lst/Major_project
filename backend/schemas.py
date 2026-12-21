@@ -111,6 +111,7 @@ class ComparisonFinding(BaseModel):
 
 
 class InspectionComparison(BaseModel):
+    explanation: tuple[str, str, str]
     status: Literal["suggested", "tie", "review_required"]
     higher_review_priority: UUID | None
     inspections: tuple[ComparisonFinding, ComparisonFinding]

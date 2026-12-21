@@ -64,12 +64,21 @@ class ComparisonApiTests(TestCase):
                     self.assertEqual(response.status_code, 200, response.text)
                     payload = response.json()
                     self.assertEqual(payload["status"], status)
+                    self.assertEqual(len(payload["explanation"]), 3)
+                    self.assertTrue(all(line.endswith(".") and line.count(".") == 1 for line in payload["explanation"]))
+                    swapped = self.compare(client, second, first).json()
+                    self.assertEqual(swapped["status"], status)
+                    self.assertEqual(swapped["higher_review_priority"], payload["higher_review_priority"])
+                    if winner:
+                        number = 1 if winner == first else 2
+                        self.assertIn(f"Bridge {number}", payload["explanation"][0])
+                        self.assertIn(f"Bridge {3-number}", swapped["explanation"][0])
                     self.assertEqual(payload["higher_review_priority"], winner and winner["inspection_id"])
                     self.assertEqual([finding["level"] for finding in payload["inspections"]], [left, right])
                     self.assertEqual(payload["inspections"][0]["citations"][0]["locator"], "Section 5")
                     self.assertEqual(payload["inspections"][0]["visual_extent"], "Localized")
                     self.assertTrue(payload["human_inspector_review_required"])
-            self.assertEqual(retrieve.call_count, 10)
+            self.assertEqual(retrieve.call_count, 20)
 
     def test_missing_unrelated_and_conflicting_rag_evidence(self):
         from dataclasses import replace

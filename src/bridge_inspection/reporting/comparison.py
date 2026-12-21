@@ -5,6 +5,58 @@ from ..vision.target_assessment import visual_extent
 
 ORDER = {"Low": 0, "Moderate": 1, "High": 2}
 
+FEATURES = {"crack": "cracking", "corrosion": "corrosion", "spalling": "concrete loss",
+            "exposed_reinforcement": "exposed reinforcing steel"}
+
+
+def describe_bridge(number, item):
+    subject = f"Bridge {number}"
+    if item["run_kind"] != "model":
+        return f"{subject} has only a demonstration report."
+    if item["damage_types"] == ["no_visible_damage"]:
+        return f"{subject} has no target damage identified in this view."
+    features = [FEATURES[label] for label in item["damage_types"] if label in FEATURES]
+    if not features or not item["visible_evidence"]:
+        return f"{subject} needs clearer evidence to identify damage."
+    description = " and ".join([", ".join(features[:-1]), features[-1]]) if len(features) > 1 else features[0]
+    return f"The photo of {subject} suggests {description}."
+
+
+def explain(result, reports):
+    ordered = list(enumerate(result["inspections"], 1))
+    if result["higher_review_priority"] == ordered[1][1]["inspection_id"]:
+        ordered.reverse()
+    first, second = (item for _, item in ordered)
+    if result["status"] == "suggested":
+        number = ordered[0][0]
+        rules = reports[number - 1]["visual_severity"].get("rules_fired", ())
+        if "widespread_and_pronounced" in rules:
+            cause = "the damage covers much of the visible surface and shows marked material changes"
+        elif "distributed_extent" in rules:
+            cause = "damage appears in several areas"
+        elif "pronounced_appearance" in rules:
+            cause = "the visible material changes are pronounced"
+        elif "widespread_extent" in rules:
+            cause = "damage covers much of the visible surface"
+        else:
+            cause = f"its {first['level'].lower()} visual grade exceeds the other bridge's {second['level'].lower()} grade"
+        last = f"Review Bridge {number} first because {cause}."
+    elif result["status"] == "tie":
+        last = f"Both photos have the same {first['level'].lower()} visual grade, so neither takes priority."
+    elif any(item["run_kind"] != "model" for _, item in ordered):
+        last = "Two real inspections are required to compare priority."
+    elif "conflicting" in result["reason"]:
+        last = "An engineer needs to resolve conflicting guidance before ranking these bridges."
+    elif any((item.get("target_review") or {}).get("view_quality", "clear") != "clear" for _, item in ordered):
+        last = "A clearer view is needed to compare how far the damage extends."
+    elif any((item.get("target_review") or {}).get("unresolved_damage_types") for _, item in ordered):
+        last = "An engineer must check the unresolved damage indications before ranking the bridges."
+    elif any(item["level"] == "Uncertain" for _, item in ordered):
+        last = "More evidence of damage spread or material changes is needed to compare severity."
+    else:
+        last = "Relevant engineering guidance is missing for at least one bridge."
+    return [describe_bridge(*entry) for entry in ordered] + [last]
+
 
 def compare_inspections(first, second):
     """Compare observed follow-up needs using relevant authentic RAG context."""
@@ -68,4 +120,5 @@ def compare_inspections(first, second):
         result.update(status="suggested", higher_review_priority=higher["inspection_id"],
                       reason=f"Inspection {side} has a {higher['level']} provisional visual grade versus {lower['level']}. "
                       "Review it first and confirm how the cited engineering context applies to both findings.")
+    result["explanation"] = explain(result, (first, second))
     return result
