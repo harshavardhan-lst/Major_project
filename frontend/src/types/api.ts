@@ -174,6 +174,7 @@ export interface ComparisonFinding {
   uncertainty_reason: string | null; limitations: string[]; reference_status: string; citations: ComparisonCitation[]
 }
 export interface InspectionComparison {
+  explanation?: [string, string, string]
   status: 'suggested' | 'tie' | 'review_required'; higher_review_priority: string | null
   inspections: [ComparisonFinding, ComparisonFinding]; reason: string; human_inspector_review_required: true
 }

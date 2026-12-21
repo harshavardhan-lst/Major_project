@@ -56,17 +56,23 @@ export function ComparisonResult({ pair }: { pair: [string, string] }) {
   if (result.loading) return <LoadingBlock label="Comparing inspections" />
   if (result.error) return <ErrorNotice message={result.error} retry={result.retry} />
   if (!result.data) return null
-  const { status, higher_review_priority, inspections, reason } = result.data
+  const { status, higher_review_priority, inspections, reason, explanation } = result.data
   const synthetic = inspections.some((finding) => finding.run_kind === 'synthetic')
-  const title = status === 'suggested' ? `Inspection ${higher_review_priority === pair[0] ? 'A' : 'B'} requires higher priority`
-    : status === 'tie' ? 'Similar visual priority' : 'Insufficient evidence to determine priority'
+  const title = status === 'suggested' ? `Prioritize Bridge ${higher_review_priority === pair[0] ? '1' : '2'}`
+    : status === 'tie' ? 'Equal priority' : 'Insufficient evidence to determine priority'
   return <>
     <section className="panel content-panel" role="status">
       <SectionHeading title={title}>Maintenance inspection priority</SectionHeading>
       {synthetic && <p className="badge is-synthetic">Synthetic demonstration comparison</p>}
-      <p>{reason}</p><p><strong>Human engineer review required.</strong></p>
+      <div className="inline-actions">Bridge 1 (A) <SeverityBadge level={inspections[0].level} />
+        Bridge 2 (B) <SeverityBadge level={inspections[1].level} /></div>
+      <div className="priority-lines">{explanation?.map((line, index) => <p key={index}>{line}</p>) ?? reason}</div>
+      <p><strong>Human engineer review required.</strong></p>
     </section>
-    <div className="comparison-grid"><Findings finding={inspections[0]} side="A" /><Findings finding={inspections[1]} side="B" /></div>
+    <details className="panel content-panel">
+      <summary>Technical evidence and engineering references</summary>
+      <div className="comparison-grid"><Findings finding={inspections[0]} side="A" /><Findings finding={inspections[1]} side="B" /></div>
+    </details>
   </>
 }
 

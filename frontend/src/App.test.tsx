@@ -163,6 +163,8 @@ describe('inspection workspace', () => {
     const compare = vi.spyOn(api, 'compare').mockResolvedValue({
       status: 'review_required', higher_review_priority: null, inspections: [finding, { ...finding, inspection_id: otherId }],
       reason: 'A synthetic demonstration report is selected.', human_inspector_review_required: true,
+      explanation: ['Bridge 1 has only a demonstration report.', 'Bridge 2 has only a demonstration report.',
+        'Two real inspections are required to compare priority.'],
     })
     open('/compare')
     await waitFor(() => expect(screen.getAllByRole('option', { name: /second\.png/ })).toHaveLength(2))
@@ -178,6 +180,8 @@ describe('inspection workspace', () => {
     expect(compare).toHaveBeenCalledWith(fixtureId, otherId, expect.any(AbortSignal))
     expect(screen.getByText('Synthetic demonstration comparison')).toBeTruthy()
     expect(screen.getByText('Human engineer review required.')).toBeTruthy()
+    expect(screen.getByText('Two real inspections are required to compare priority.')).toBeTruthy()
+    fireEvent.click(screen.getByText('Technical evidence and engineering references'))
     expect(screen.getAllByText('Example concrete loss.')).toHaveLength(2)
   })
 
