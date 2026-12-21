@@ -9,6 +9,14 @@ from time import monotonic, sleep
 from types import SimpleNamespace
 
 from experiments.assessment import AssessmentJob, hash_file, protocol
+from experiments.phase14d import validate as guarded_runtime
+
+
+class MappedServer(guarded_runtime.LocalServer):
+    """Select the pinned binary's explicit mmap mode, retaining the inherited guards."""
+
+    def __init__(self, *args, mmap, arguments=(), **kwargs):
+        super().__init__(*args, mmap=True, arguments=("--load-mode", "mmap", *arguments), **kwargs)
 
 
 def write_once(path, data):
@@ -94,7 +102,7 @@ def pending(folder, output):
     return photos, digest
 
 
-def run(folder, output):
+def run(folder, output, load_mode="none"):
     output.mkdir(parents=True, exist_ok=True)
     for retry in range(4):
         photos, digest = pending(folder, output)
@@ -108,7 +116,7 @@ def run(folder, output):
         directory.mkdir()
         job = CheckpointJob(directory, SimpleNamespace(photos=photos, strategy="switchable", cold_detector=False,
                                                        request_timeout=45, job_timeout=1800))
-        job.data.update(protocol_sha256=digest, runner_sha256=hash_file(Path(__file__)))
+        job.data.update(protocol_sha256=digest, runner_sha256=hash_file(Path(__file__)), load_mode=load_mode)
         job.run()
         if job.data["status"] == "completed":
             return 0
@@ -122,7 +130,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--load-mode", choices=("none", "mmap"), default="none")
     args = parser.parse_args()
     with (args.folder / ".assessment.lock").open("a+b") as lock:
         msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
-        raise SystemExit(run(args.folder, args.output))
+        if args.load_mode == "mmap":
+            guarded_runtime.LocalServer = MappedServer
+        raise SystemExit(run(args.folder, args.output, args.load_mode))
