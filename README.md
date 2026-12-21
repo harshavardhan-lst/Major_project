@@ -1,18 +1,24 @@
 # Explainable Multimodal AI for Bridge Damage Assessment and Maintenance Prioritisation
 
-Final-year B.Tech major project. The proposed system will help inspectors review bridge photos, assess visible damage severity, and prepare explainable inspection reports. Maintenance priorities and decisions remain under human inspector control.
+**BridgeInspect AI** is a final-year B.Tech project for reviewing bridge photographs. Engineers can inspect two images independently, review the visual evidence and compare saved reports to decide which site needs earlier professional attention.
 
-## Planned workflow
+## Project status ? 21 December 2026
 
-1. Use Qwen3-VL-2B-Instruct provisionally for hosted application inference. Keep both SmolVLM models as experimental baselines and retain the Windows CPU development environment.
-2. Identify visible cracks, corrosion, spalling, and exposed reinforcement. Record the visual evidence, estimated severity, and uncertainty.
-3. Retrieve attributable engineering guidelines, historical cases, and general inspection knowledge from the local FAISS index.
-4. Serve independent inspection drafts through FastAPI and the BridgeInspect AI React dashboard for engineer review.
+**Local validation only.** The portal and trained CPU inference path are implemented. The latest independent evaluation fell below the required finding coverage, so the system remains a research prototype. Engineers review all findings and make maintenance decisions.
 
-**Architecture**  
-Engineer → BridgeInspect AI React dashboard → FastAPI → Qwen visual assessment → validated evidence → MiniLM and FAISS retrieval → deterministic evidence reasoning and provisional severity → explainable report → engineer review.
+| Area | Current progress |
+| --- | --- |
+| Portal and access | Public landing page, Google or email/password sign-in, administrator approval and separate engineer workspaces. |
+| Inspection | The Windows validation workspace previews two distinct JPG or PNG files, processes them sequentially and saves each completed report in SQLite. |
+| Vision | Qwen3-VL-2B-Instruct uses the trained epoch 2 LoRA adapter for detection and disables it for visual evidence extraction. SmolVLM-256M and 500M remain experimental baselines. |
+| Assessment | The rubric assesses visual severity separately from damage presence. A supported finding can still have **Uncertain** severity. |
+| Comparison | MiniLM and FAISS retrieve engineering context for each report. The comparison can recommend earlier review, indicate similar priority or defer to an engineer when evidence is insufficient. |
 
-The local development target is 64-bit Windows with an Intel Core i7-12650H and 16 GB RAM. The Qwen application backend uses CUDA FP16 in a hosted runtime. Phase 5.8 hosted evaluation is deferred during application integration.
+### Latest validation results
+
+The second Phase 14F cohort included 12 previously unused photos and 46 known class decisions. Final reports retained 4 true positives, produced 3 false positives and abstained on 33 decisions. Precision was **57.1%**, recall **22.2%** and F1 **32.0%**. All 12 severity grades were **Uncertain**. The source annotations lacked verified severity grades. Median inspection time was 33.41 seconds and peak worker memory was 3.08 GiB. [Phase 14F evaluation](docs/engineering/phase14f_semantic_evidence.md)
+
+The December portal regression run passed 227 backend and 34 frontend tests. Chrome verified account isolation, review, downloads and comparison using labelled synthetic records. In a separate test with two real photographs, the memory guard stopped analysis during image A. **A complete two-photo browser run with genuine reports and retrieval remains unverified.**
 
 ## Repository layout
 
@@ -595,7 +601,7 @@ With both servers running, sign in as an active engineer and check the connected
 
 ### Hosted GPU readiness
 
-The browser uses the same report contract for synthetic and model runs. The Phase 11G.1 Tesla T4 pilot completed, and all eight replies failed the required format. The Phase 11G.3 Colab captures verified image-specific answers from Qwen3-VL-2B and 4B, with spalling recognition still inconclusive. Phase 12A prepares a dacl10k training split and FP16 LoRA smoke test for existing Colab access. Hosted training verification and the two-image dashboard verification with RAG remain pending.
+The browser uses the same report contract for synthetic and model runs. The Phase 11G.1 Tesla T4 pilot completed, and all eight replies failed the required format. The Phase 11G.3 Colab captures verified image-specific answers from Qwen3-VL-2B and 4B, with spalling recognition still inconclusive. Phase 12A prepared the dacl10k split and training smoke test. Phase 12B completed LoRA training and held-out evaluation. Subsequent work converted the trained adapter for Windows CPU validation. See [current progress](#project-status--21-december-2026) for the latest limitations.
 
 - [Remote inference contract, security, readiness and recovery](docs/engineering/remote_inference_architecture.md)
 - [Colab package and supported GPU runtime](docs/engineering/gpu_deployment_guide.md)
