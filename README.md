@@ -2,7 +2,7 @@
 
 **BridgeInspect AI** is a final-year B.Tech project for reviewing bridge photographs. Engineers can inspect two images independently, review the visual evidence and compare saved reports to decide which site needs earlier professional attention.
 
-## Project status ? 21 December 2026
+## Project status (21 December 2026)
 
 **Local validation only.** The portal and trained CPU inference path are implemented. The latest independent evaluation fell below the required finding coverage, so the system remains a research prototype. Engineers review all findings and make maintenance decisions.
 
@@ -19,6 +19,30 @@
 The second Phase 14F cohort included 12 previously unused photos and 46 known class decisions. Final reports retained 4 true positives, produced 3 false positives and abstained on 33 decisions. Precision was **57.1%**, recall **22.2%** and F1 **32.0%**. All 12 severity grades were **Uncertain**. The source annotations lacked verified severity grades. Median inspection time was 33.41 seconds and peak worker memory was 3.08 GiB. [Phase 14F evaluation](docs/engineering/phase14f_semantic_evidence.md)
 
 The December portal regression run passed 227 backend and 34 frontend tests. Chrome verified account isolation, review, downloads and comparison using labelled synthetic records. In a separate test with two real photographs, the memory guard stopped analysis during image A. **A complete two-photo browser run with genuine reports and retrieval remains unverified.**
+
+## Run the local validation website
+
+Use PowerShell from the project root. This assumes the existing Windows virtual environment, web dependencies and locally verified model artifacts. A fresh clone excludes the private dataset, adapter, model weights, runtime binaries, credentials and inspection database. See the [CPU runtime guide](docs/engineering/phase14b_cpu_feasibility.md) and [adapter validation notes](docs/engineering/phase14d_cpu_reliability.md).
+
+Build the portal after installing dependencies or changing frontend code. Run the first command only when installing or restoring the frontend packages.
+
+```powershell
+npm.cmd --prefix frontend ci
+npm.cmd --prefix frontend run build
+```
+
+Choose **one** launcher. Each serves the built portal and API together on port 8000.
+
+| Sign-in method | PowerShell command |
+| --- | --- |
+| Google or email/password | `.\backend\start_google.ps1` |
+| Email/password with existing environment settings | `.\.venv\Scripts\python.exe -m backend.local_validation` |
+
+Keep the terminal open and visit [BridgeInspect sign-in](http://127.0.0.1:8000/login). The local launcher defaults to `outputs/backend/inspections-test.sqlite3`. New engineers need administrator approval. [Account administration](docs/engineering/authentication_architecture.md)
+
+For Google, the launcher prompts for missing OAuth settings locally. Use **Continue with Google** for Google-linked accounts. The email form expects a BridgeInspect password. The [availability endpoint](http://127.0.0.1:8000/api/auth/google/availability) confirms whether the backend received the configuration. Complete sign-in to verify the Google callback. [Google setup and redirect URI](docs/engineering/google_sign_in.md)
+
+Open **New inspection**, select two different photographs and choose **Analyze both images**. Each successful inspection is saved independently. If processing stops during image B, check **Inspection history** for image A before retrying. Keep memory protection enabled.
 
 ## Repository layout
 
@@ -550,7 +574,7 @@ Remaining work includes hosted live integration, broader licensed knowledge cove
 
 For the loopback website and optional Google sign-in, see [Local Google sign-in setup](docs/engineering/google_sign_in.md).
 
-The local full-stack application uses React, Vite, TypeScript, Tailwind CSS, React Router, Lucide React, Recharts, and a typed Fetch client. The dashboard reads inspection counts, severity, labels and review status from saved reports and distinguishes synthetic records from model inference. It supports single-image upload, detailed reports, persistent history, knowledge status, and engineer review.
+The local full-stack application uses React, Vite, TypeScript, Tailwind CSS, React Router, Lucide React, Recharts, and a typed Fetch client. The dashboard reads inspection counts, severity, labels and review status from saved reports and distinguishes synthetic records from model inference. Local CPU validation supports paired uploads. Other modes use the single-image form. Both workflows share history, detailed reports and engineer review.
 
 | Frontend path | Purpose |
 | --- | --- |
@@ -561,7 +585,7 @@ The local full-stack application uses React, Vite, TypeScript, Tailwind CSS, Rea
 | `frontend/public/` | Local dashboard photo for illustration. |
 | `frontend/package-lock.json` | Reproducible dependency tree. |
 
-### Windows requirements and startup
+### Frontend development with Vite
 
 Use **Node.js 22.13+ on the 22.x line, or Node.js 24 LTS, with npm 10 or newer**. The local environment was verified with Node.js 22.19.0 and npm 10.9.3. Complete the [private API startup](#start-the-private-local-api) first.
 
@@ -573,7 +597,7 @@ npm.cmd ci
 npm.cmd run dev
 ```
 
-Open [BridgeInspect AI](http://127.0.0.1:5173/) and sign in with an approved account. The Vite server listens on loopback and proxies `/api` to `http://127.0.0.1:8000`. Use `frontend/.env.example` only when you need to override the development proxy target. The frontend makes same-origin API requests.
+Open [BridgeInspect AI](http://127.0.0.1:5173/) and sign in with an approved account. For Google sign-in, use the [local validation website](#run-the-local-validation-website) on port 8000. The Vite server listens on loopback and proxies `/api` to `http://127.0.0.1:8000`. Use `frontend/.env.example` only when you need to override the development proxy target. The frontend makes same-origin API requests.
 
 ### Reports, history, and knowledge
 
@@ -601,7 +625,7 @@ With both servers running, sign in as an active engineer and check the connected
 
 ### Hosted GPU readiness
 
-The browser uses the same report contract for synthetic and model runs. The Phase 11G.1 Tesla T4 pilot completed, and all eight replies failed the required format. The Phase 11G.3 Colab captures verified image-specific answers from Qwen3-VL-2B and 4B, with spalling recognition still inconclusive. Phase 12A prepared the dacl10k split and training smoke test. Phase 12B completed LoRA training and held-out evaluation. Subsequent work converted the trained adapter for Windows CPU validation. See [current progress](#project-status--21-december-2026) for the latest limitations.
+The browser uses the same report contract for synthetic and model runs. The Phase 11G.1 Tesla T4 pilot completed, and all eight replies failed the required format. The Phase 11G.3 Colab captures verified image-specific answers from Qwen3-VL-2B and 4B, with spalling recognition still inconclusive. Phase 12A prepared the dacl10k split and training smoke test. Phase 12B completed LoRA training and held-out evaluation. Subsequent work converted the trained adapter for Windows CPU validation. See [current progress](#project-status-21-december-2026) for the latest limitations.
 
 - [Remote inference contract, security, readiness and recovery](docs/engineering/remote_inference_architecture.md)
 - [Colab package and supported GPU runtime](docs/engineering/gpu_deployment_guide.md)
