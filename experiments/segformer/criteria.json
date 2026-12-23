@@ -1,0 +1,11 @@
+{
+  "version": "draft",
+  "approved_by": null,
+  "engineering_reference": null,
+  "coverage_limits": {
+    "crack": null,
+    "corrosion": null,
+    "spalling": null,
+    "exposed_reinforcement": null
+  }
+}

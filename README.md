@@ -24,6 +24,16 @@ For supported findings, open **Engineer-Assisted Assessment** below the comparis
 
 Reliable automated severity and fully automated inspection priority remain open requirements. Neither screening mode establishes structural safety.
 
+## Optional segmentation evaluation
+
+The stable portal is tagged `portal-stable-before-segformer`. The offline segmentation experiment leaves the website unchanged. Use only for private academic research under the [dacl10k terms](https://github.com/phiyodr/dacl10k-toolkit) and [NVIDIA terms](https://github.com/NVlabs/SegFormer/blob/master/LICENSE).
+
+1. In a fresh free Colab GPU session open [BridgeInspect.ipynb](experiments/segformer/BridgeInspect.ipynb). Upload `outputs/segformer/development.zip` through the Files pane and run all cells. The notebook verifies the archive, trains four overlapping binary masks, selects by validation macro IoU and exports an ONNX candidate. Keep the session active until the download finishes. No Drive mount is used.
+2. Save `BridgeInspect-candidate.zip` in Downloads. On this Windows machine run `.\experiments\segformer\evaluate.ps1` from the project root. The script uses isolated ONNX tools, locks the selection, scores the original test split once, and writes `outputs/segformer/final.json` with the saved Extra Trees comparison. Retry the same command after an interruption. Never tune on these test results.
+3. If rebuilding the development package, run `.\.venv\Scripts\python.exe -m experiments.segformer.prepare` before training. This regenerates the matching notebook and archive checksum. Keep the pair unchanged after training.
+
+The four masks describe defects only. Projected coverage requires a separately verified component mask in the same 640-edge image frame. `experiments/segformer/criteria.json` deliberately leaves each class's two coverage limits (localized upper fraction and widespread lower fraction) unset pending engineering review. Screening also requires a verified material effect, clear view and completed review. The blinded review ZIP stays separate from the training package.
+
 ## Run the local validation website
 
 Use PowerShell from the project root. This assumes the existing Windows virtual environment, web dependencies and locally verified model artifacts. A fresh clone excludes the private dataset, adapter, model weights, runtime binaries, credentials and inspection database. See the [CPU runtime guide](docs/engineering/phase14b_cpu_feasibility.md) and [adapter validation notes](docs/engineering/phase14d_cpu_reliability.md).
