@@ -7,6 +7,7 @@ import { api } from '../services/api'
 import type { ComparisonFinding, InspectionSummary } from '../types/api'
 import { displayDate, labelText, safeSourceUrl, shortId } from '../utils/display'
 import { UploadedPreview } from './InspectionResult'
+import { VisualReview, priorityTitle } from '../components/VisualReview'
 
 const PAGE_SIZE = 25
 const optionLabel = (row: InspectionSummary) => `${row.image_filename} · ${displayDate(row.inspected_at_utc)} · ${shortId(row.inspection_id)}${row.run_kind === 'synthetic' ? ' · Synthetic' : ''}`
@@ -56,23 +57,28 @@ export function ComparisonResult({ pair }: { pair: [string, string] }) {
   if (result.loading) return <LoadingBlock label="Comparing inspections" />
   if (result.error) return <ErrorNotice message={result.error} retry={result.retry} />
   if (!result.data) return null
-  const { status, higher_review_priority, inspections, reason, explanation } = result.data
+  const { inspections, reason, explanation } = result.data
   const synthetic = inspections.some((finding) => finding.run_kind === 'synthetic')
-  const title = status === 'suggested' ? `Prioritize Bridge ${higher_review_priority === pair[0] ? '1' : '2'}`
-    : status === 'tie' ? 'Equal priority' : 'Insufficient evidence to determine priority'
+  const title = priorityTitle(result.data)
   return <>
-    <section className="panel content-panel" role="status">
-      <SectionHeading title={title}>Maintenance inspection priority</SectionHeading>
+    <section className="panel content-panel" role="status" aria-label="Inspection comparison">
+      <SectionHeading title={title}>{synthetic ? 'Demonstration' : 'Automated assessment'} · Inspection priority</SectionHeading>
       {synthetic && <p className="badge is-synthetic">Synthetic demonstration comparison</p>}
-      <div className="inline-actions">Bridge 1 (A) <SeverityBadge level={inspections[0].level} />
-        Bridge 2 (B) <SeverityBadge level={inspections[1].level} /></div>
+      <div className="comparison-grid">{inspections.map((item, i) =>
+        <div className="screening-card" key={item.inspection_id}>
+          <strong>Bridge {i + 1} · Image {i ? 'B' : 'A'}</strong>
+          <p>{item.damage_types.map(labelText).join(', ') || 'No supported finding recorded'}</p>
+          <div>Visual severity <SeverityBadge level={item.level} /></div>
+          <small>{item.visual_rationale}</small>
+        </div>)}</div>
       <div className="priority-lines">{explanation?.map((line, index) => <p key={index}>{line}</p>) ?? reason}</div>
-      <p><strong>Human engineer review required.</strong></p>
+      <p><strong>Human engineer review required.</strong> Visual screening cannot establish structural safety.</p>
     </section>
     <details className="panel content-panel">
       <summary>Technical evidence and engineering references</summary>
       <div className="comparison-grid"><Findings finding={inspections[0]} side="A" /><Findings finding={inspections[1]} side="B" /></div>
     </details>
+    <VisualReview key={pair.join(':')} comparison={result.data} />
   </>
 }
 

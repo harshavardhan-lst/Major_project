@@ -88,3 +88,43 @@ class AttributeTests(TestCase):
         for raw in ("{}", "invalid", json.dumps(values | {"evidence": "Spalling."}),
                     json.dumps(values | {"evidence": "An upper edge.\nLocation: lower face"})):
             self.assertEqual(focused_attributes("spalling", raw, "Inspect this view.").status, "partial")
+
+    def test_partial_description_keeps_only_first_cue_without_grading(self):
+        raw = response("localized", "lower face", "superficial",
+                       "A hairline fracture in one small patch at the lower face of the concrete deck. The surface is")
+        _, review, grade = self.inspect(("Yes", "No", "No", "No"),
+                                      ("Clear", "A hairline fracture is visible.", "Uncertain", "Uncertain", raw))
+        attr = review.findings[0].visual_attributes
+        self.assertTrue(attr.incomplete_description)
+        self.assertEqual(attr.physical_observations, ("crack_distribution_localized",))
+        self.assertNotIn("surface is", attr.evidence)
+        self.assertEqual(grade.level, "Uncertain")
+        self.assertIsNone(_read_attributes("crack", raw + " not cracked.")[0].evidence)
+
+    def test_json_field_errors_are_isolated_and_evidence_stays_mandatory(self):
+        import json
+        from backend.local_cpu import focused_attributes
+        fields = dict(extent=None, appearance="pronounced", location="lower face",
+                      evidence="Deep pits mark the metal at the lower face of the steel girder.")
+        attempt = focused_attributes("corrosion", json.dumps(fields), "Check.")
+        attrs, _ = _read_attributes("corrosion", attempt.raw_response)
+        self.assertEqual((attrs.extent, attrs.appearance, attrs.location), ("uncertain", "pronounced", "lower face"))
+        self.assertFalse(attrs.physical_observations)
+        self.assertEqual(attempt.status, "partial")
+        for evidence in (None, " ", "Rust.\n", "Rust.\nLocation: top"):
+            self.assertFalse(focused_attributes("corrosion", json.dumps(fields | dict(evidence=evidence)), "Check.").raw_response)
+
+    def test_unknown_appearance_retains_supported_extent_only(self):
+        raw = response("distributed", "lower edge", "bad",
+                       "Several separate cracks with jagged lines at the upper edge of the concrete deck.")
+        attrs, reason = _read_attributes("crack", raw)
+        self.assertEqual((attrs.extent, attrs.appearance, attrs.location), ("distributed", "uncertain", None))
+        self.assertIn("Invalid appearance", reason)
+
+    def test_quadrant_keeps_only_shared_position(self):
+        raw = response("uncertain", "lower left section of the surface", "uncertain",
+                       "Exposed reinforcing bars are visible in the lower left portion of the concrete.")
+        attrs, _ = _read_attributes("exposed_reinforcement", raw)
+        self.assertEqual(attrs.location, "lower left")
+        self.assertEqual(attrs.physical_observations, ("reinforcement_visible",))
+        self.assertIsNone(_read_attributes("exposed_reinforcement", raw.replace("left section", "right section"))[0].location)

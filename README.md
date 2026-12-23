@@ -2,7 +2,7 @@
 
 **BridgeInspect AI** is a final-year B.Tech project for reviewing bridge photographs. Engineers can inspect two images independently, review the visual evidence and compare saved reports to decide which site needs earlier professional attention.
 
-## Project status (21 December 2026)
+## Project status
 
 **Local validation only.** The portal and trained CPU inference path are implemented. The latest independent evaluation fell below the required finding coverage, so the system remains a research prototype. Engineers review all findings and make maintenance decisions.
 
@@ -12,13 +12,17 @@
 | Inspection | The Windows validation workspace previews two distinct JPG or PNG files, processes them sequentially and saves each completed report in SQLite. |
 | Vision | Qwen3-VL-2B-Instruct uses the trained epoch 2 LoRA adapter for detection and disables it for visual evidence extraction. SmolVLM-256M and 500M remain experimental baselines. |
 | Assessment | The rubric assesses visual severity separately from damage presence. A supported finding can still have **Uncertain** severity. |
-| Comparison | MiniLM and FAISS retrieve engineering context for each report. The comparison can recommend earlier review, indicate similar priority or defer to an engineer when evidence is insufficient. |
+| Comparison | Local CPU mode uses verified guidelines with matching damage tags from the checked FAISS catalog to conserve memory. Other modes retain MiniLM vector search. Guidance provides context only. |
 
 ### Latest validation results
 
-The second Phase 14F cohort included 12 previously unused photos and 46 known class decisions. Final reports retained 4 true positives, produced 3 false positives and abstained on 33 decisions. Precision was **57.1%**, recall **22.2%** and F1 **32.0%**. All 12 severity grades were **Uncertain**. The source annotations lacked verified severity grades. Median inspection time was 33.41 seconds and peak worker memory was 3.08 GiB. [Phase 14F evaluation](docs/engineering/phase14f_semantic_evidence.md)
+On 22 December 2026 the guarded worker completed 40 fresh dacl10k photos with 155 known class decisions. Final reports had 20 true positives, 4 false positives and 36 misses including abstentions. Precision was **83.33%**, recall **35.71%** and F1 **50.00%**. Median warm inspection time was 30.70 seconds. One paging interruption required automatic resume. All 40 severity assessments were **Uncertain**. No independent engineering severity grades or priority decisions were available to measure agreement.
 
-The December portal regression run passed 227 backend and 34 frontend tests. Chrome verified account isolation, review, downloads and comparison using labelled synthetic records. In a separate test with two real photographs, the memory guard stopped analysis during image A. **A complete two-photo browser run with genuine reports and retrieval remains unverified.**
+Chromium verified a real two-photo run through the local API using a temporary account and database. Both reports had matching input hashes and retrieved guidelines. Both views were limited and comparison deferred in both orders. Browser time includes worker startup, adapter checks and memory preflight for each photo.
+
+For supported findings, open **Engineer-Assisted Assessment** below the comparison. Check the original photographs independently before selecting position, spread and material effects. Leave unclear observations uncertain. Confirm only if every indication is resolved and the view is adequate. Editing a selection clears confirmation for that bridge. Choose **Compare engineer observations** to apply the provisional rubric. The result is temporary and leaves saved automated reports and notes unchanged.
+
+Reliable automated severity and fully automated inspection priority remain open requirements. Neither screening mode establishes structural safety.
 
 ## Run the local validation website
 

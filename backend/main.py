@@ -21,6 +21,7 @@ from src.bridge_inspection.vision.severity import SeverityLevel
 from .auth import AuthService
 from .auth_routes import CurrentUser, Engineer, admin_router, auth_router, current_user
 from .comparison import compare_saved
+from .visual_review import PhotoReview, reviewed_snapshot
 from .config import InferenceMode, Settings
 from .database import HistoryFilters, InactiveEngineer, InspectionRequest, inspection_from, review_from
 from .http_security import HttpSecurity, apply_headers
@@ -215,15 +216,29 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise ApiError(404, "inspection_not_found", "The requested inspection does not exist.")
         return row
 
-    @router.get("/inspections/compare", response_model=InspectionComparison)
-    def comparison(first_id: UUID, second_id: UUID, current: Annotated[InspectionService, Depends(service)], user: Engineer):
+    def saved_pair(first_id, second_id, current, user):
         if first_id == second_id:
             raise ApiError(422, "duplicate_inspection", "Select two distinct inspection reports.")
         first = inspection_from(get_saved(current, first_id, user.id))["report"]
         second = inspection_from(get_saved(current, second_id, user.id))["report"]
         if first.get("image_sha256") and first["image_sha256"] == second.get("image_sha256"):
             raise ApiError(422, "duplicate_image", "Select reports from two distinct images.")
-        return compare_saved(first, second, current.retriever if current.knowledge.embedding_state == "ready" else None)
+        return first, second, current.retriever if current.knowledge.embedding_state == "ready" or current.knowledge.status == "ready" else None
+
+    @router.get("/inspections/compare", response_model=InspectionComparison)
+    def comparison(first_id: UUID, second_id: UUID, current: Annotated[InspectionService, Depends(service)], user: Engineer):
+        return compare_saved(*saved_pair(first_id, second_id, current, user))
+
+    @router.post("/inspections/compare/review", response_model=InspectionComparison)
+    def reviewed_comparison(reviews: tuple[PhotoReview, PhotoReview],
+                            current: Annotated[InspectionService, Depends(service)], user: Engineer):
+        a, b = reviews
+        first, second, retriever = saved_pair(a.inspection_id, b.inspection_id, current, user)
+        try:
+            left, right = reviewed_snapshot(first, a), reviewed_snapshot(second, b)
+        except ValueError as exc:
+            raise ApiError(422, "invalid_review", "Check all findings and material effects for each photograph.") from exc
+        return compare_saved(left, right, retriever) | {"basis": "engineer_review"}
 
     @router.get("/inspections/{inspection_id}", response_model=Inspection)
     def inspection(inspection_id: UUID, current: Annotated[InspectionService, Depends(service)], user: Engineer):

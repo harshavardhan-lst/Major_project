@@ -26,15 +26,23 @@ ATTRIBUTE_SCHEMA = object_schema({
 def focused_attributes(label, raw, prompt):
     try:
         fields = strict_object(raw, ATTRIBUTE_SCHEMA["properties"])
-        if any(not isinstance(value, str) or len(value) > 150 or len(value.splitlines()) != 1
-               for value in fields.values()):
-            raise ValueError("Missing or invalid attribute text.")
+        invalid = []
+        for key, value in fields.items():
+            if (not isinstance(value, str) or not value.strip() or len(value) > 150
+                    or value.splitlines() != [value]):
+                if key == "evidence":
+                    raise ValueError("Missing or invalid attribute evidence.")
+                fields[key] = "uncertain"
+                invalid.append(key)
         if copied_prompt(fields["evidence"], prompt):
             raise ValueError("The description repeats the question.")
     except ValueError as error:
         return attr_attempt(label, "", str(error))
     lines = "\n".join(f"{key.capitalize()}: {fields[key]}" for key in ATTRIBUTE_SCHEMA["properties"])
-    return attr_attempt(label, lines, _read_attributes(label, lines)[1])
+    _, reason = _read_attributes(label, lines)
+    if invalid:
+        reason = f"Invalid fields: {', '.join(invalid)}. {reason or ''}".strip()
+    return attr_attempt(label, lines, reason)
 
 
 class InspectionJob(EchoGuardJob):
@@ -93,7 +101,7 @@ class LocalCPU:
             raise ValueError("Missing or ambiguous CPU runtime.")
 
     def inspect(self, path, retriever):
-        options = SimpleNamespace(strategy="switchable", cold_detector=False,
+        options = SimpleNamespace(strategy="switchable", cold_detector=False, compact_cpu=True,
                                   job_timeout=self.timeout, request_timeout=min(45, self.timeout))
         job = InspectionJob(path.parent, options)
         pipeline = InspectionPipeline(

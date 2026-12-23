@@ -91,6 +91,9 @@ export const api = {
   inspection: (id: string, signal?: AbortSignal) => json<Inspection>(idPath(id), { signal }),
   compare: (first_id: string, second_id: string, signal?: AbortSignal) =>
     json<InspectionComparison>(`/inspections/compare?${new URLSearchParams({ first_id, second_id })}`, { signal }),
+  reviewComparison: (reviews: unknown[]) => json<InspectionComparison>('/inspections/compare/review', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(reviews),
+  }),
   create: (file: File, signal?: AbortSignal, key?: string, serverTimeout = 120) => {
     const form = new FormData()
     form.append('file', file, file.name)

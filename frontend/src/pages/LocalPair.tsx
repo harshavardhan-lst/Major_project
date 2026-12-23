@@ -36,7 +36,7 @@ function PhotoInput({ side, disabled, info, onChange }: {
   }
 
   return <section className="panel content-panel page-stack">
-    <h2>Image {side}</h2>
+    <h2>Bridge {side === 'A' ? 1 : 2} · Image {side}</h2>
     {photo && <div className="preview-box"><img src={photo.url} alt={`Preview of image ${side}`} />
       <div className="preview-meta"><strong>{photo.file.name}</strong></div></div>}
     <label className={`photo-drop ${dragging ? 'is-dragging' : ''}`}

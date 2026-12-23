@@ -421,3 +421,21 @@ svg { flex-shrink: 0; }
 .priority-lines { margin: 14px 0; line-height: 1.65; border-left: 3px solid var(--orange); padding-left: 14px; }
 details.content-panel > summary { cursor: pointer; font-weight: 650; }
 details.content-panel[open] > summary { margin-bottom: 14px; }
+.screening-card, .assisted-result {
+  background: #f5f6f8;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px;
+  display: grid;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.screening-card { height: 100%; align-content: start; }
+.screening-card small, .assisted-review > p { color: #43556f; line-height: 1.55; }
+.assisted-review { border-left: 4px solid #183b56; }
+.assisted-review form, .assisted-result { margin-top: 16px; }
+.assisted-review fieldset, .assisted-review .review-form select { min-width: 0; width: 100%; }
+.assisted-review legend { padding: 0 6px; font-weight: 700; }
+.assisted-review .review-form + .review-form { border-top: 1px solid var(--border); padding-top: 14px; }
+.confirm-observations { display: flex; align-items: baseline; gap: 10px; font-size: 14px; line-height: 1.5; }
+.confirm-observations input { flex: none; accent-color: #183b56; }

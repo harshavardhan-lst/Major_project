@@ -48,6 +48,8 @@ class VisualAttributes:
     appearance: Appearance = "uncertain"
     location: str | None = None
     evidence: str | None = None
+    incomplete_description: bool = False
+    physical_observations: tuple[str, ...] = ()
 
 
 def _observed_cues(evidence: str) -> tuple[str, ...]:
@@ -66,6 +68,9 @@ def assess_severity(observation: StructuredObservation, *, attributes: VisualAtt
 
 
 def _apply_rules(observation: StructuredObservation, attributes: VisualAttributes | None) -> SeverityAssessment:
+    if attributes and attributes.incomplete_description:
+        return SeverityAssessment("Uncertain", "Only partial material evidence was usable. A complete observation is needed.",
+                                  ("incomplete_material_description",))
     if observation.response_status != "parsed" or "uncertain" in observation.damage_types:
         return SeverityAssessment("Uncertain", "The observation is uncertain or failed validation.", ("uncertain_observation",))
     if observation.uncertainty_reason:

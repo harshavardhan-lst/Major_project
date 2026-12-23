@@ -207,7 +207,13 @@ def _read_attributes(label, raw):
             return False
         requested = spatial_words(location)
         positioned = [spatial_words(match[0]) for pattern in (_SPAN, _ZONE_CONTEXT) for match in pattern.finditer(evidence)]
-        return bool(requested and any(f" {requested} " in f" {phrase} " for phrase in positioned))
+        if requested and any(f" {requested} " in f" {phrase} " for phrase in positioned):
+            return location
+        # Keep only the shared quadrant, never an unmatched component or surface.
+        quadrant = r"(?:upper|lower) (?:left|right)"
+        match = re.fullmatch(rf"({quadrant}) (?:section|portion|area) of (?:image|frame|concrete|surface|concrete surface)", requested)
+        positions = re.findall(rf"\b(?:in|at|on) ({quadrant}) (?:section|portion|area)\b", spatial_words(evidence))
+        return match[1] if match and positions == [match[1]] else None
 
     return validate_attributes(label, raw, screen_cue=screen_cue, location_supported=location_supported)
 

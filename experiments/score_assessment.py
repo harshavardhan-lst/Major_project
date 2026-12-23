@@ -60,8 +60,10 @@ def evaluate(root, files, retriever):
     summary["severity"] = {
         "reference_by_prediction": matrix, "graded_references_scored": known,
         "agreement": divide(sum(matrix[g][g] for g in ORDER), known),
-        "underestimates": sum(matrix[g][p] for g in ORDER for p in ORDER if ORDER[p] < ORDER[g]),
-        "high_underestimates": matrix["High"]["Low"] + matrix["High"]["Moderate"],
+        "underestimates": sum(matrix[g][p] for g in ORDER for p in ORDER if ORDER[p] < ORDER[g]) if known else None,
+        "high_underestimates": (matrix["High"]["Low"] + matrix["High"]["Moderate"]
+                                 if sum(matrix["High"].values()) else None),
+        "distribution": {grade: sum(value == grade for value in grades.values()) for grade in (*ORDER, "Uncertain")},
         "uncertainty_rate": divide(sum(g == "Uncertain" for g in grades.values()), len(grades)),
     }
     pairs = []
@@ -82,6 +84,9 @@ def evaluate(root, files, retriever):
         pairs.append({"first": a, "second": b, "reference": reference, "forward": forward, "reverse": reverse})
     summary["priority"] = {
         "pairs": pairs, "verified_pairs_scored": len(pairs),
+        "incorrect_recommendations": sum(p["forward"] != "insufficient" and p["forward"] != p["reference"]
+                                         for p in pairs) if pairs else None,
+        "abstentions": sum(p["forward"] == "insufficient" for p in pairs) if pairs else None,
         "agreement": divide(sum(p["forward"] == p["reference"] for p in pairs), len(pairs)),
         "consistency": divide(sum(p["forward"] == p["reverse"] for p in pairs), len(pairs)),
     }
@@ -98,7 +103,7 @@ if __name__ == "__main__":
         service = InspectionService(Settings(database=Path(directory) / "audit.db", inference_mode="local_cpu_validation"))
         try:
             service.warmup()
-            if service.knowledge.embedding_state != "ready":
+            if service.knowledge.status != "ready":
                 raise RuntimeError("Local retrieval is unavailable.")
             summary = evaluate(args.root, args.results, service.retriever)
             with args.output.open("x") as stream:

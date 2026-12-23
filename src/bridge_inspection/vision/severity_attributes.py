@@ -35,16 +35,17 @@ _APPEARANCE = {
 
 
 def attribute_prompt(label, *, structured=False):
+    if structured:
+        return (
+            f"{_QUESTIONS[label]} JSON only. Use uncertain for unsupported fields. "
+            "Location: 2-3 words in the frame. Evidence: ONE phrase under 15 words, "
+            "repeat location, name visible material change and spread. Stop there. "
+            "No measurements, causes or safety claims."
+        )
     question = (
         f"{_QUESTIONS[label]} Consider only this finding on the visible surface. "
         "Use one small area, several separate areas, or most of the visible surface to describe extent. "
     )
-    if structured:
-        return question + (
-            "Return JSON. Use uncertain for unclear fields. Give a short position in the image. "
-            "In evidence repeat that position and describe the material change and its spread "
-            "in your own words. No measurements or safety claims."
-        )
     return question + (
         "Use these four lines. Use uncertain for any unclear field. No dimensions or safety claims.\n"
         "Extent: localized / distributed / widespread / uncertain\n"
@@ -58,26 +59,54 @@ def spatial_words(text):
     return " ".join(word for word in re.findall(r"[a-z]+", text.casefold()) if word not in {"a", "an", "the"})
 
 
+def physical_observations(label, evidence, extent):
+    """Index explicit physical cues for review. These flags never supply rubric inputs."""
+    if label == "crack":
+        return ("crack_distribution_" + extent,) if extent != "uncertain" else ()
+    if label == "spalling" and re.search(r"\b(?:missing|chipped|detached|lost|broken away|loss)\b", evidence, re.I):
+        return ("concrete_material_loss",)
+    if label == "corrosion" and re.search(r"\b(?:rust|rusted|rusty|oxidation)\b", evidence, re.I):
+        return ("visible_oxidation",)
+    if label == "exposed_reinforcement" and re.search(r"\b(?:exposed|protruding|emerging|uncovered)\b", evidence, re.I):
+        return ("reinforcement_visible",)
+    return ()
+
+
 def validate_attributes(label, raw, *, screen_cue, location_supported):
-    fields = _FIELDS.fullmatch(raw.strip())
+    fields = _FIELDS.fullmatch(raw.strip("\r\n"))
     if not fields:
         return VisualAttributes(), "Expected four named attribute fields and no extra text."
     extent, location, appearance, evidence = (value.strip() for value in fields.groups())
     extent, appearance = extent.lower(), appearance.lower()
-    if extent not in get_args(Extent) or appearance not in get_args(Appearance):
-        return VisualAttributes(), "Expected the specified extent and appearance labels."
+    issues = []
+    if extent not in get_args(Extent):
+        extent = "uncertain"
+        issues.append("Invalid extent category.")
+    if appearance not in get_args(Appearance):
+        appearance = "uncertain"
+        issues.append("Invalid appearance category.")
+    # A grammar-constrained response can close JSON mid-sentence at maxLength.
+    # Keep only a self-contained first observation. Never grade a clipped reply.
+    first, _, tail = evidence.partition(". ")
+    partial = len(fields[4]) >= 150 or bool(tail)
+    if partial:
+        if re.search(r"[!?;]|\b(?:no|not|never|without|however|but|instead|actually|uncertain|unclear|"
+                     r"cannot|neither|absent|incorrect|mistaken|unlikely|artifact|shadow|illusion)\b", tail, re.I):
+            return VisualAttributes(), "Additional text may contradict the first observation."
+        evidence = first
+        issues.append("Clipped or multi-sentence description. Only the first observation was screened.")
     if re.search(r"[.!?;]", evidence.rstrip(".!?")):
         return VisualAttributes(), "Expected one short material description for this finding."
     evidence, reason = screen_cue(evidence)
     if not evidence:
         return VisualAttributes(), reason
 
-    issues = []
     if location.casefold() == "uncertain":
         location = None
-    elif not location_supported(location, evidence):
-        location = None
-        issues.append("Relative location lacked matching visible support.")
+    else:
+        location = location_supported(location, evidence) or None
+        if not location:
+            issues.append("Relative location lacked matching visible support.")
     extent_cues = {name for name, pattern in _DISTRIBUTION.items() if pattern.search(evidence)}
     observed = set(_observed_cues(evidence))
     extent_cues.update(name for name in _DISTRIBUTION if f"{name}_extent" in observed)
@@ -91,4 +120,5 @@ def validate_attributes(label, raw, *, screen_cue, location_supported):
             or any(f"{other}_appearance" in observed for other in looks - {appearance})):
         appearance = "uncertain"
         issues.append("Appearance lacked specific, consistent material evidence for this damage type.")
-    return VisualAttributes(extent, appearance, location, evidence), " ".join(issues) or None
+    return VisualAttributes(extent, appearance, location, evidence, partial,
+                            physical_observations(label, evidence, extent)), " ".join(issues) or None

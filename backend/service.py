@@ -145,7 +145,12 @@ class InspectionService:
             if self._warmed:
                 return
             self._warmed = True
-            if self.retriever.index is not None:
+            if self.retriever.index is not None and self.settings.inference_mode == "local_cpu_validation":
+                self.retriever.tag_only = True
+                self.knowledge = self.knowledge.model_copy(update={
+                    "status": "ready", "explanation": "Local CPU mode retrieves verified guidelines by exact damage tags. MiniLM is unloaded.",
+                })
+            elif self.retriever.index is not None:
                 self._warm_knowledge()
             if self.inference_status == "initializing":
                 self._warm_vision()

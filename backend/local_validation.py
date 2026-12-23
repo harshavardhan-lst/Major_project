@@ -1,6 +1,13 @@
 """Serve the built React app and guarded validation API in one loopback process."""
 
+import os
 from pathlib import Path
+
+# Bound the API process's BLAS scratch buffers before NumPy / FAISS import.
+# llama.cpp uses its own explicit CPU thread budget in a separate process.
+if __name__ == "__main__":
+    os.environ["OPENBLAS_NUM_THREADS"] = "1"
+    os.environ["OMP_NUM_THREADS"] = "1"
 
 from fastapi import HTTPException
 from fastapi.responses import FileResponse
@@ -34,8 +41,6 @@ def application(settings: Settings):
 
 
 if __name__ == "__main__":
-    import os
-
     os.environ.setdefault("BRIDGE_DB_PATH", "outputs/backend/inspections-test.sqlite3")
     os.environ["BRIDGE_INFERENCE_MODE"] = "local_cpu_validation"
     os.environ.setdefault("BRIDGE_INSPECTION_TIMEOUT_SECONDS", "200")

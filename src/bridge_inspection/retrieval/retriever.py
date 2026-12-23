@@ -22,6 +22,8 @@ def build_query(observation: StructuredObservation, severity: SeverityAssessment
 
 
 class FaissKnowledgeRetriever:
+    tag_only = False
+
     def __init__(self, index: VectorIndex | None, embedder: Embedder, *, top_k: int = 3, min_score: float = 0.35):
         if not 1 <= top_k <= 50 or not 0 <= min_score <= 1:
             raise ValueError("Use top-k 1–50 and a similarity threshold from 0 to 1.")
@@ -33,14 +35,19 @@ class FaissKnowledgeRetriever:
         query = build_query(observation, severity)
         if not query:
             return RetrievalResult("no_matches", "The validated observation did not provide a usable retrieval query.")
-        try:
-            candidates = self.index.search(query, self.embedder)
-        except (ImportError, OSError, RuntimeError, ValueError):
-            return RetrievalResult("unavailable", "The configured index or query embedding is unavailable.")
         defects = set(observation.damage_types) & DAMAGE_TYPES
+        if self.tag_only:
+            # Small local catalog. Require exact curated scope and an authentic guideline.
+            candidates = [(r, None) for r in self.index.records if r.provenance == "authentic"
+                          and r.category == "guideline" and defects.intersection(r.damage_types)]
+        else:
+            try:
+                candidates = self.index.search(query, self.embedder)
+            except (ImportError, OSError, RuntimeError, ValueError):
+                return RetrievalResult("unavailable", "The configured index or query embedding is unavailable.")
         selected, seen = [], set()
         for record, score in candidates:
-            if score < self.min_score or (record.damage_types and not defects.intersection(record.damage_types)):
+            if (score is not None and score < self.min_score) or (record.damage_types and not defects.intersection(record.damage_types)):
                 continue
             key = (record.source_id, record.locator)
             if key in seen:
@@ -49,12 +56,14 @@ class FaissKnowledgeRetriever:
             selected.append(EngineeringReference(
                 record.title, record.source_url or record.document_ref or "", record.locator,
                 source_id=record.source_id, category=record.category, excerpt=record.text, source_url=record.source_url,
-                similarity_score=round(score, 5), author=record.author, year=record.year,
+                similarity_score=round(score, 5) if score is not None else None, author=record.author, year=record.year,
                 damage_types=record.damage_types, provenance=record.provenance,
                 review_topic=record.review_topic, review_position=record.review_position,
             ))
-            if len(selected) == self.top_k:
+            if not self.tag_only and len(selected) == self.top_k:
                 break
         if not selected:
             return RetrievalResult("no_matches", "No verified section met the similarity and damage-scope filters.")
-        return RetrievalResult("retrieved", "Retrieved general engineering context for inspector review.", tuple(selected))
+        explanation = ("Guidelines matched by damage tags for engineer review." if self.tag_only else
+                       "Retrieved general engineering context for inspector review.")
+        return RetrievalResult("retrieved", explanation, tuple(selected))

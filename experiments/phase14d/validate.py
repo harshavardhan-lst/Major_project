@@ -67,7 +67,11 @@ class Job:
                 raise ValueError("The converted epoch-2 adapter failed SHA-256 verification.")
             args = ("--lora", str(ADAPTER_FILE), "--lora-init-without-apply")
         self.emit("starting_worker", worker=kind)
-        server = LocalServer(exe, *files, self.directory / f"{kind}.log", measurements, mmap=False,
+        compact = getattr(self.options, "compact_cpu", False)
+        if compact:
+            # One upload per worker. Avoid a second repacked copy and cross-request prompt storage.
+            args += ("--load-mode", "mmap", "--no-repack", "--cache-ram", "0")
+        server = LocalServer(exe, *files, self.directory / f"{kind}.log", measurements, mmap=compact,
                              arguments=args, check_cancel=self.check, request_timeout=self.options.request_timeout)
         with server.running():
             if kind == "switchable":

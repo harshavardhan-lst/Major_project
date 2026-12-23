@@ -115,6 +115,7 @@ def run(folder, output, load_mode="none"):
         directory = output / datetime.now(timezone.utc).strftime("attempt-%Y%m%d-%H%M%S-%f")
         directory.mkdir()
         job = CheckpointJob(directory, SimpleNamespace(photos=photos, strategy="switchable", cold_detector=False,
+                                                       compact_cpu=load_mode == "compact",
                                                        request_timeout=45, job_timeout=1800))
         job.data.update(protocol_sha256=digest, runner_sha256=hash_file(Path(__file__)), load_mode=load_mode)
         job.run()
@@ -130,7 +131,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
     parser.add_argument("output", type=Path)
-    parser.add_argument("--load-mode", choices=("none", "mmap"), default="none")
+    parser.add_argument("--load-mode", choices=("none", "mmap", "compact"), default="none")
     args = parser.parse_args()
     with (args.folder / ".assessment.lock").open("a+b") as lock:
         msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)

@@ -24,6 +24,10 @@ def protocol(folder):
              "src/bridge_inspection/vision/severity_attributes.py", "src/bridge_inspection/pipeline.py",
              "src/bridge_inspection/reporting/comparison.py", "backend/comparison.py"]
     digests = manifest(cohort)
+    if (folder.parent / "criteria.json").is_file():
+        digests["evaluation_criteria_sha256"] = hash_file(folder.parent / "criteria.json")
+        files.extend(["experiments/resume_assessment.py", "backend/visual_review.py",
+                      "src/bridge_inspection/retrieval/retriever.py", "backend/service.py"])
     digests["policy_files"].update({name: hash_file(Path(name)) for name in files})
     return {"digests": digests, "references_sha256": hash_file(folder / "references.json")}
 

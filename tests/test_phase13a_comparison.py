@@ -119,3 +119,37 @@ class ComparisonApiTests(TestCase):
                 sign_in(other, "admin-fixture@example.test")
                 self.assertEqual(self.compare(other, first, second).status_code, 403)
             retrieve.assert_not_called()
+
+    def test_separate_engineer_comparison_uses_rubric_and_never_edits_reports(self):
+        endpoint = "/api/inspections/compare/review"
+        with authenticated_client(self.settings) as client:
+            first, second = self.create(client), self.create(client)
+
+            def observation(report, extent, effect):
+                return {"inspection_id": report["inspection_id"], "confirmed": True,
+                        "findings": {"spalling": {"extent": extent, "effect": effect, "location": "upper"}}}
+
+            low = observation(first, "localized", "shallow chipping")
+            high = observation(second, "widespread", "large detached pieces")
+            self.assertEqual(client.post(endpoint, json=[low, high]).status_code, 422)
+            for item in first, second:
+                self.mock_model_report(item, "Uncertain")
+            self.ready_retrieval(client, RetrievalResult("retrieved", "Fixture", (reference(),)))
+            for pair in ([low, high], [high, low]):
+                response = client.post(endpoint, json=pair)
+                self.assertEqual(response.status_code, 200, response.text)
+                result = response.json()
+                self.assertEqual(result["basis"], "engineer_review")
+                self.assertEqual(result["higher_review_priority"], high["inspection_id"])
+                self.assertEqual(len(result["explanation"]), 3)
+            self.assertEqual(self.compare(client, first, second).json()["status"], "review_required")
+            for incomplete in (high | {"confirmed": False}, observation(second, "uncertain", "large detached pieces")):
+                self.assertEqual(client.post(endpoint, json=[low, incomplete]).json()["status"], "review_required")
+            self.assertEqual(client.post(endpoint, json=[low, observation(second, "localized", "hairline")]).status_code, 422)
+            self.assertEqual(client.post(endpoint, json=[low, low]).status_code, 422)
+            seed(client.app.state.auth, "reviewer@example.test")
+            with transport(client.app, headers={"Origin": ORIGIN}) as other:
+                sign_in(other, "reviewer@example.test")
+                self.assertEqual(other.post(endpoint, json=[low, high]).status_code, 404)
+            client.headers.pop("X-CSRF-Token")
+            self.assertEqual(client.post(endpoint, json=[low, high]).status_code, 403)
