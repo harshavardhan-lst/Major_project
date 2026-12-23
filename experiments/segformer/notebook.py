@@ -7,8 +7,10 @@ OUT = Path("outputs/segformer")
 HERE = Path(__file__).parent
 
 
-def build():
-    expected = sha(OUT/"development.zip")
+def build(refined=False):
+    output = Path("outputs/segformer-refined") if refined else OUT
+    expected = sha(output/"development.zip")
+    archive_name = "BridgeInspect-refined.zip" if refined else "BridgeInspect-candidate.zip"
     cells = []
     def add(text,kind="code"):
         cell = dict(cell_type=kind,metadata={},source=text.strip().splitlines(True))
@@ -36,15 +38,16 @@ subprocess.run([sys.executable,'-m','pip','install','-q','--target',str(deps),'-
     'safetensors>=0.4.3','ml_dtypes>=0.5.0','protobuf>=5.26.1,<7'],check=True)
 """)
     add("%%writefile /content/bridge_train.py\n"+(HERE/"segment.py").read_text(encoding="utf8")+
-        f"\nif __name__ == '__main__':\n    train(Path('/content/development.zip'),'{expected}',Path('/content/bridge-out'))")
+        f"\nif __name__ == '__main__':\n    train(Path('/content/development.zip'),'{expected}',Path('/content/bridge-out'),refined={refined})")
     add("""import os
 env = dict(os.environ, PYTHONPATH=str(deps), USE_TF='0',USE_FLAX='0',OMP_NUM_THREADS='2')
 subprocess.run([sys.executable,'-u','/content/bridge_train.py'],env=env,check=True)""")
-    add("""from google.colab import files
-files.download('/content/bridge-out/BridgeInspect-candidate.zip')""")
+    add(f"""from google.colab import files
+files.download('/content/bridge-out/{archive_name}')""")
     notebook = dict(nbformat=4,nbformat_minor=4,metadata=dict(accelerator="GPU",
         kernelspec=dict(display_name="Python 3",name="python3",language="python")),cells=cells)
-    (HERE/"BridgeInspect.ipynb").write_text(json.dumps(notebook,indent=1),encoding="utf8")
+    name = "BridgeInspect-refined.ipynb" if refined else "BridgeInspect.ipynb"
+    (HERE/name).write_text(json.dumps(notebook,indent=1),encoding="utf8")
 
 
 if __name__ == "__main__":
