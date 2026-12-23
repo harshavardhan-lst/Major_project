@@ -25,8 +25,8 @@ def verify_split(rows):
         fingerprints.append(code)
 
 
-def raster(row, rec):
-    path = ROOT / row["image_path"]
+def raster(row, rec, root=ROOT, edge=640):
+    path = root / row["image_path"]
     src = annotation_targets(rec)
     if (not src or src["targets"] != row["targets"] or digest(path) != row["sha256"]
             or rec["filepath"] != row["source_path"]):
@@ -34,7 +34,8 @@ def raster(row, rec):
     with Image.open(path) as im:
         if im.size != (rec["metadata"]["width"], rec["metadata"]["height"]) or im.getexif().get(274,1) != 1:
             raise ValueError("Unexpected orientation or dimensions")
-        photo = frame(im)
+        photo = im.convert("RGB")
+        photo.thumbnail((edge,edge),Image.Resampling.LANCZOS)
     for shape in rec["semseg_ground_truth_filled"]["polylines"]:
         if shape["label"] not in MAPPING:
             continue
@@ -50,24 +51,33 @@ def raster(row, rec):
     return photo, masks
 
 
-def prepare():
+def prepare(extended=False):
     if digest(ROOT/"split_manifest.json") != MANIFEST:
         raise ValueError("Frozen manifest changed")
+    output,manifest = OUT,MANIFEST
     rows, records = data()
+    extra = set()
+    if extended:
+        from .expand import DIR, extension
+        output = DIR
+        rows,records,extra,manifest = extension()
+        if (output/"development.zip").exists():
+            raise FileExistsError("Training package already frozen")
     verify_split(rows)
     meta = json.loads((ROOT/"split_manifest.json").read_bytes())
     info = {k:meta[k] for k in ("license","source","license_url","source_revision","index_sha256")}
-    info.update(manifest=MANIFEST, mapping=MAPPING, classes=CLASSES, gate=GATE, rows=[])
+    info.update(manifest=manifest, mapping=MAPPING, classes=CLASSES, gate=GATE, rows=[])
     stats = {key:Counter() for key in ("train","validation")}
-    OUT.mkdir(parents=True, exist_ok=True)
-    tmp = OUT/"development.tmp"
+    output.mkdir(parents=True, exist_ok=True)
+    tmp = output/"development.tmp"
     with ZipFile(tmp,"w") as z:
         for row in rows:
             split = row["split"]
             if split == "test":
                 continue
             guard()
-            photo, masks = raster(row, records[row["image_id"]])
+            root = output if row["image_id"] in extra else ROOT
+            photo, masks = raster(row, records[row["image_id"]], root, 960 if extended and split=="train" else 640)
             valid = [row["targets"][k] is not None for k in CLASSES]
             bits = np.zeros(masks.shape[1:], dtype="uint8")
             counts = stats[split]
@@ -83,15 +93,15 @@ def prepare():
             buf = BytesIO()
             Image.fromarray(bits).save(buf,format="PNG")
             z.writestr(key+".png",buf.getvalue())
-            z.write(ROOT/row["image_path"],key+".jpg")
+            z.write(root/row["image_path"],key+".jpg")
             info["rows"].append(dict(key=key, split=split, valid=valid, sha256=row["sha256"]))
         info["stats"] = stats
         z.writestr("manifest.json", json.dumps(info))
-    archive = OUT/"development.zip"
+    archive = output/"development.zip"
     tmp.replace(archive)
     audit = dict(stats=stats, sha256=digest(archive), size=archive.stat().st_size, mapping=MAPPING,
-                 held_out_excluded=64, unknown_groups=sum(not r["bridge_group"] for r in rows))
-    (OUT/"audit.json").write_text(json.dumps(audit,indent=2))
+                 held_out_excluded=sum(r["split"]=="test" for r in rows), unknown_groups=sum(not r["bridge_group"] for r in rows))
+    (output/"audit.json").write_text(json.dumps(audit,indent=2))
     print(audit)
 
 
