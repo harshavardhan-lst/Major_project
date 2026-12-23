@@ -17,7 +17,7 @@ NAMES = dict(crack="cracking",corrosion="rust",spalling="concrete loss",
              exposed_reinforcement="exposed steel")
 
 
-def assess_photo(photo_path, report, reviewed_surface, observations, policy, candidate):
+def assess_photo(photo_path, report, reviewed_surface, observations, policy, candidate, *, refined=False):
     """Local, offline adapter. Do not run a failed or untested candidate on user photos.
 
     reviewed_surface is a boolean ROI in the 640-edge evaluation frame, not a
@@ -26,6 +26,7 @@ def assess_photo(photo_path, report, reviewed_surface, observations, policy, can
     from zipfile import ZipFile
     from PIL import Image
     from .evaluate import OUT, check, guard, predict, session
+    from .expand import DIR
     from .segment import sha
 
     digest = sha(photo_path)
@@ -36,17 +37,18 @@ def assess_photo(photo_path, report, reviewed_surface, observations, policy, can
     if obs.get("response_status") != "parsed" or not obs.get("visible_evidence"):
         return Screening(digest,(),reason="the visible findings need confirmation")
     labels = tuple(k for k in LABELS if k in obs["damage_types"])
-    evaluation = OUT/"final.json"
+    output = DIR if refined else OUT
+    evaluation = output/"final.json"
     if not evaluation.exists() or not json.loads(evaluation.read_bytes()).get("gate_passed"):
         return Screening(digest,labels,reason="damage localization has not passed validation")
     final = json.loads(evaluation.read_bytes())
     guard()
     with ZipFile(candidate) as archive:
         doc = json.loads(archive.read("selection.json"))
-        if doc != json.loads((OUT/"locked.json").read_bytes()) or doc["sha256"] != final["model"]:
+        if doc != json.loads((output/"locked.json").read_bytes()) or doc["sha256"] != final["model"]:
             raise ValueError("Candidate differs from the tested model")
         raw = archive.read("damage.onnx")
-    thresholds = check(doc,raw)
+    thresholds = check(doc,raw,output)
     with Image.open(photo_path) as image:
         masks = predict(session(raw),image,thresholds)
     extra = any(summarize(mask) for k,mask in masks.items() if k not in labels)
@@ -98,7 +100,8 @@ def screen(image, supported, masks, surface, effects, policy, *, model_sha, eval
         if not appearance:
             return stop("the material effect needs confirmation")
         limits = policy["coverage_limits"].get(label)
-        if not limits or len(limits)!=2 or not 0<limits[0]<limits[1]<1:
+        if (not isinstance(limits,list) or len(limits)!=2
+                or not all(type(x) in (int,float) for x in limits) or not 0<limits[0]<limits[1]<1):
             return stop("the coverage limits need review")
         fraction = int(mask.sum())/int(surface.sum())
         extent = "localized" if fraction<=limits[0] else "widespread" if fraction>=limits[1] else "distributed"
@@ -133,3 +136,32 @@ def compare(a,b):
     if ORDER.index(b.level)>ORDER.index(a.level):
         return "B",[second,first,"Bridge 2 warrants earlier inspection because it shows "+b.reason+"."]
     return "A",[first,second,"Bridge 1 warrants earlier inspection because it shows "+a.reason+"."]
+
+
+def compare_measured(left, right, a, b, retriever):
+    """Compare authorized snapshots in memory only. Retain retrieval and conflict checks."""
+    from backend.comparison import compare_saved
+    from copy import deepcopy
+    same_policy = a.policy and a.policy==b.policy
+    def attach(snapshot, result):
+        if snapshot["run_kind"]!="model" or snapshot["image_sha256"]!=result.image:
+            raise ValueError("Review and photograph differ")
+        row = deepcopy(snapshot)
+        grade = row["visual_severity"]
+        usable = same_policy and result.measurements and result.level in ORDER
+        grade.update(level="Uncertain", justification="Measurement review incomplete.",
+                     rules_fired=["measurement_incomplete"], supporting_visible_evidence=None)
+        if usable:
+            main = max(result.measurements,key=lambda m:ORDER.index(m["level"]))
+            if (main["level"]!=result.level or {m["label"] for m in result.measurements}
+                    !=set(row["vision"]["observation"]["damage_types"])):
+                raise ValueError("Inconsistent measured findings")
+            grade.update(level=result.level,justification=result.reason,rules_fired=list(main["rule"]),
+                         supporting_visible_evidence=result.reason)
+            row["visual_extent"] = main["extent"].capitalize() if len(result.measurements)==1 else "Uncertain"
+        return row
+    compared = compare_saved(attach(left,a),attach(right,b),retriever)
+    compared["basis"] = "reviewed_measurements"
+    if compared["status"]=="suggested":
+        compared["explanation"] = compare(a,b)[1]
+    return compared

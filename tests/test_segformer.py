@@ -17,6 +17,36 @@ class SegmentationTests(unittest.TestCase):
             self.assertEqual(x.shape,(3,512,512))
             raw = np.zeros((4,128,128),np.float32)
             self.assertEqual(next(restore(raw,fit,original)).shape,size[::-1])
+            x,fit,original = pixels(Image.new("RGB",size),640)
+            self.assertEqual(x.shape,(3,640,640))
+            raw = np.zeros((4,160,160),np.float32)
+            self.assertEqual(next(restore(raw,fit,original,640)).shape,size[::-1])
+
+    def test_detail_loss_ignores_unknown_classes_and_padding(self):
+        import torch
+        from experiments.segformer.segment import detail_loss
+        z = torch.zeros(1,4,4,4,requires_grad=True)
+        v = torch.ones_like(z)
+        v[:,2] = 0
+        v[:,:,:,3] = 0
+        truth = torch.zeros_like(z)
+        truth[:,:2,1,1] = 1
+        detail_loss(z,truth,v).backward()
+        self.assertTrue(torch.isfinite(z.grad).all())
+        self.assertEqual(z.grad[v==0].abs().sum().item(),0)
+        self.assertTrue((z.grad[:,:2,1,1]<0).all())
+        self.assertTrue((z.grad[:,3,0,0]>0).all())
+
+    def test_refined_notebook_embeds_current_source_and_configuration(self):
+        base = Path("experiments/segformer")
+        doc = json.loads((base/"BridgeInspect-refined.ipynb").read_bytes())
+        script = "".join(doc["cells"][2]["source"])
+        self.assertIn((base/"segment.py").read_text(encoding="utf8").strip(),script)
+        self.assertIn("refined=True",script)
+        self.assertIn("BridgeInspect-refined.zip","".join(doc["cells"][-1]["source"]))
+        for cell in doc["cells"][1:]:
+            code = "".join(cell["source"])
+            compile(code.split("\n",1)[1] if code.startswith("%%") else code,"cell","exec")
 
     def test_duplicate_guard(self):
         rows = [dict(bridge_group=None,dhash=h,split="train") for h in ("0","7")]

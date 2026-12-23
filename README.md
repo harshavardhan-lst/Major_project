@@ -26,6 +26,12 @@ Reliable automated severity and fully automated inspection priority remain open 
 
 ## Optional segmentation evaluation
 
+**Current training package.** Use [BridgeInspect-refined.ipynb](experiments/segformer/BridgeInspect-refined.ipynb) in a fresh free Colab GPU runtime. Upload `outputs/segformer-refined/development.zip` in the Files pane and run all. Keep the resulting `BridgeInspect-refined.zip` in Downloads. Run `.\experiments\segformer\evaluate.ps1 -Refined` exactly once on the frozen candidate, resuming only if interrupted. The 80 fresh test images stay local. The previous 64 test images are excluded. Scores on these different splits are not a paired comparison.
+
+The expanded dataset uses 1,280 training photos and the same 64 tuning photos. Keep the previously prepared private manifest and archive unchanged. If rebuilding from the original split in a fresh workspace, run `python -m experiments.segformer.expand` then `python -c "from experiments.segformer.prepare import prepare; from experiments.segformer.notebook import build; prepare(True); build(True)"` in the project environment. See the [independent review form instructions](experiments/segformer/engineering-review.md). The website continues to use the working Qwen pipeline while the new measurements await validation.
+
+### Original benchmark
+
 The stable portal is tagged `portal-stable-before-segformer`. The offline segmentation experiment leaves the website unchanged. Use only for private academic research under the [dacl10k terms](https://github.com/phiyodr/dacl10k-toolkit) and [NVIDIA terms](https://github.com/NVlabs/SegFormer/blob/master/LICENSE).
 
 1. In a fresh free Colab GPU session open [BridgeInspect.ipynb](experiments/segformer/BridgeInspect.ipynb). Upload `outputs/segformer/development.zip` through the Files pane and run all cells. The notebook verifies the archive, trains four overlapping binary masks, selects by validation macro IoU and exports an ONNX candidate. Keep the session active until the download finishes. No Drive mount is used.

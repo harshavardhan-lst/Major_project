@@ -19,6 +19,31 @@ def reference(position="review"):
 
 
 class ComparisonApiTests(TestCase):
+    def test_offline_measurements_preserve_retrieval_gate_and_saved_reports(self):
+        from experiments.segformer.screen import Screening, compare_measured
+        with authenticated_client(self.settings) as client:
+            first, second = self.create(client), self.create(client)
+            for index, report in enumerate((first,second)):
+                report["image_sha256"] = str(index)*64
+                self.mock_model_report(report,"Uncertain")
+            def measured(report,level,extent,reason):
+                row = dict(level=level,extent=extent,label="spalling",rule=["test"])
+                return Screening(report["image_sha256"],("spalling",),level,reason,(row,),"test")
+            a = measured(first,"Low","localized","localized chipping")
+            b = measured(second,"High","widespread","widespread concrete loss with large detached pieces")
+            missing = compare_measured(first,second,a,b,None)
+            self.assertEqual(missing["status"],"review_required")
+            retriever = Mock()
+            retriever.retrieve.return_value = RetrievalResult("retrieved","Fixture",(reference(),))
+            for args in ((first,second,a,b),(second,first,b,a)):
+                result = compare_measured(*args,retriever)
+                self.assertEqual(result["higher_review_priority"],second["inspection_id"])
+                self.assertEqual(len(result["explanation"]),3)
+            self.assertEqual(first["visual_severity"]["level"],"Uncertain")
+            self.assertEqual(second["visual_severity"]["level"],"Uncertain")
+            with self.assertRaises(ValueError):
+                compare_measured(first,second,b,a,retriever)
+
     def setUp(self):
         temporary = TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
