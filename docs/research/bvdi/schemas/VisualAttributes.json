@@ -1,0 +1,64 @@
+{
+  "properties": {
+    "extent": {
+      "default": "uncertain",
+      "enum": [
+        "localized",
+        "distributed",
+        "widespread",
+        "uncertain"
+      ],
+      "title": "Extent",
+      "type": "string"
+    },
+    "appearance": {
+      "default": "uncertain",
+      "enum": [
+        "superficial",
+        "pronounced",
+        "uncertain"
+      ],
+      "title": "Appearance",
+      "type": "string"
+    },
+    "location": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Location"
+    },
+    "evidence": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Evidence"
+    },
+    "incomplete_description": {
+      "default": false,
+      "title": "Incomplete Description",
+      "type": "boolean"
+    },
+    "physical_observations": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Physical Observations",
+      "type": "array"
+    }
+  },
+  "title": "VisualAttributes",
+  "type": "object"
+}
