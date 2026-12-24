@@ -1,0 +1,40 @@
+{
+  "type": "object",
+  "properties": {
+    "crack": {
+      "enum": [
+        "yes",
+        "no",
+        "uncertain"
+      ]
+    },
+    "corrosion": {
+      "enum": [
+        "yes",
+        "no",
+        "uncertain"
+      ]
+    },
+    "spalling": {
+      "enum": [
+        "yes",
+        "no",
+        "uncertain"
+      ]
+    },
+    "exposed_reinforcement": {
+      "enum": [
+        "yes",
+        "no",
+        "uncertain"
+      ]
+    }
+  },
+  "required": [
+    "crack",
+    "corrosion",
+    "spalling",
+    "exposed_reinforcement"
+  ],
+  "additionalProperties": false
+}
