@@ -1,0 +1,83 @@
+{
+  "$defs": {
+    "Observation": {
+      "additionalProperties": false,
+      "properties": {
+        "extent": {
+          "enum": [
+            "localized",
+            "distributed",
+            "widespread",
+            "uncertain"
+          ],
+          "title": "Extent",
+          "type": "string"
+        },
+        "location": {
+          "enum": [
+            "upper",
+            "middle",
+            "lower",
+            "across the frame",
+            "uncertain"
+          ],
+          "title": "Location",
+          "type": "string"
+        },
+        "effect": {
+          "maxLength": 40,
+          "title": "Effect",
+          "type": "string"
+        }
+      },
+      "required": [
+        "extent",
+        "location",
+        "effect"
+      ],
+      "title": "Observation",
+      "type": "object"
+    },
+    "PhotoReview": {
+      "additionalProperties": false,
+      "properties": {
+        "inspection_id": {
+          "format": "uuid",
+          "title": "Inspection Id",
+          "type": "string"
+        },
+        "confirmed": {
+          "title": "Confirmed",
+          "type": "boolean"
+        },
+        "findings": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Observation"
+          },
+          "maxProperties": 4,
+          "minProperties": 1,
+          "title": "Findings",
+          "type": "object"
+        }
+      },
+      "required": [
+        "inspection_id",
+        "confirmed",
+        "findings"
+      ],
+      "title": "PhotoReview",
+      "type": "object"
+    }
+  },
+  "maxItems": 2,
+  "minItems": 2,
+  "prefixItems": [
+    {
+      "$ref": "#/$defs/PhotoReview"
+    },
+    {
+      "$ref": "#/$defs/PhotoReview"
+    }
+  ],
+  "type": "array"
+}
