@@ -1,0 +1,505 @@
+{
+  "$defs": {
+    "ComparisonCitation": {
+      "properties": {
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "locator": {
+          "title": "Locator",
+          "type": "string"
+        },
+        "excerpt": {
+          "title": "Excerpt",
+          "type": "string"
+        },
+        "source_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Source Url"
+        }
+      },
+      "required": [
+        "title",
+        "source",
+        "locator",
+        "excerpt",
+        "source_url"
+      ],
+      "title": "ComparisonCitation",
+      "type": "object"
+    },
+    "ComparisonFinding": {
+      "properties": {
+        "inspection_id": {
+          "format": "uuid",
+          "title": "Inspection Id",
+          "type": "string"
+        },
+        "image_filename": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Image Filename"
+        },
+        "run_kind": {
+          "enum": [
+            "model",
+            "synthetic"
+          ],
+          "title": "Run Kind",
+          "type": "string"
+        },
+        "level": {
+          "enum": [
+            "Low",
+            "Moderate",
+            "High",
+            "Uncertain"
+          ],
+          "title": "Level",
+          "type": "string"
+        },
+        "visual_rationale": {
+          "title": "Visual Rationale",
+          "type": "string"
+        },
+        "damage_types": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Damage Types",
+          "type": "array"
+        },
+        "bridge_component": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Bridge Component"
+        },
+        "damage_location": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Damage Location"
+        },
+        "visual_extent": {
+          "enum": [
+            "Localized",
+            "Distributed",
+            "Widespread",
+            "Uncertain"
+          ],
+          "title": "Visual Extent",
+          "type": "string"
+        },
+        "target_review": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TargetReview"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "visible_evidence": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Visible Evidence"
+        },
+        "uncertainty_reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Uncertainty Reason"
+        },
+        "limitations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Limitations",
+          "type": "array"
+        },
+        "reference_status": {
+          "title": "Reference Status",
+          "type": "string"
+        },
+        "citations": {
+          "items": {
+            "$ref": "#/$defs/ComparisonCitation"
+          },
+          "title": "Citations",
+          "type": "array"
+        }
+      },
+      "required": [
+        "inspection_id",
+        "image_filename",
+        "run_kind",
+        "level",
+        "visual_rationale",
+        "damage_types",
+        "bridge_component",
+        "damage_location",
+        "visual_extent",
+        "visible_evidence",
+        "uncertainty_reason",
+        "limitations",
+        "reference_status",
+        "citations"
+      ],
+      "title": "ComparisonFinding",
+      "type": "object"
+    },
+    "ScreenedFinding": {
+      "properties": {
+        "damage_type": {
+          "title": "Damage Type",
+          "type": "string"
+        },
+        "bridge_component": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Bridge Component"
+        },
+        "damage_location": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Damage Location"
+        },
+        "visual_extent": {
+          "title": "Visual Extent",
+          "type": "string"
+        },
+        "visible_span": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Visible Span"
+        },
+        "visual_severity": {
+          "$ref": "#/$defs/SeverityAssessment"
+        },
+        "visual_attributes": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/VisualAttributes"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "damage_type",
+        "bridge_component",
+        "damage_location",
+        "visual_extent",
+        "visible_span",
+        "visual_severity"
+      ],
+      "title": "ScreenedFinding",
+      "type": "object"
+    },
+    "SeverityAssessment": {
+      "properties": {
+        "level": {
+          "enum": [
+            "Low",
+            "Moderate",
+            "High",
+            "Uncertain"
+          ],
+          "title": "Level",
+          "type": "string"
+        },
+        "justification": {
+          "title": "Justification",
+          "type": "string"
+        },
+        "rules_fired": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Rules Fired",
+          "type": "array"
+        },
+        "rubric_version": {
+          "default": "provisional_visual_v1",
+          "title": "Rubric Version",
+          "type": "string"
+        },
+        "supporting_visible_evidence": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Supporting Visible Evidence"
+        }
+      },
+      "required": [
+        "level",
+        "justification",
+        "rules_fired"
+      ],
+      "title": "SeverityAssessment",
+      "type": "object"
+    },
+    "TargetReview": {
+      "properties": {
+        "predictions": {
+          "additionalProperties": {
+            "enum": [
+              "yes",
+              "no",
+              "uncertain"
+            ],
+            "type": "string"
+          },
+          "title": "Predictions",
+          "type": "object"
+        },
+        "view_quality": {
+          "enum": [
+            "clear",
+            "limited",
+            "uncertain"
+          ],
+          "title": "View Quality",
+          "type": "string"
+        },
+        "findings": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ScreenedFinding"
+          },
+          "title": "Findings",
+          "type": "array"
+        },
+        "unresolved_damage_types": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Unresolved Damage Types",
+          "type": "array"
+        }
+      },
+      "required": [
+        "predictions",
+        "view_quality"
+      ],
+      "title": "TargetReview",
+      "type": "object"
+    },
+    "VisualAttributes": {
+      "properties": {
+        "extent": {
+          "default": "uncertain",
+          "enum": [
+            "localized",
+            "distributed",
+            "widespread",
+            "uncertain"
+          ],
+          "title": "Extent",
+          "type": "string"
+        },
+        "appearance": {
+          "default": "uncertain",
+          "enum": [
+            "superficial",
+            "pronounced",
+            "uncertain"
+          ],
+          "title": "Appearance",
+          "type": "string"
+        },
+        "location": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Location"
+        },
+        "evidence": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Evidence"
+        },
+        "incomplete_description": {
+          "default": false,
+          "title": "Incomplete Description",
+          "type": "boolean"
+        },
+        "physical_observations": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Physical Observations",
+          "type": "array"
+        }
+      },
+      "title": "VisualAttributes",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "basis": {
+      "default": "model",
+      "enum": [
+        "model",
+        "engineer_review"
+      ],
+      "title": "Basis",
+      "type": "string"
+    },
+    "explanation": {
+      "maxItems": 3,
+      "minItems": 3,
+      "prefixItems": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "string"
+        },
+        {
+          "type": "string"
+        }
+      ],
+      "title": "Explanation",
+      "type": "array"
+    },
+    "status": {
+      "enum": [
+        "suggested",
+        "tie",
+        "review_required"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "higher_review_priority": {
+      "anyOf": [
+        {
+          "format": "uuid",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Higher Review Priority"
+    },
+    "inspections": {
+      "maxItems": 2,
+      "minItems": 2,
+      "prefixItems": [
+        {
+          "$ref": "#/$defs/ComparisonFinding"
+        },
+        {
+          "$ref": "#/$defs/ComparisonFinding"
+        }
+      ],
+      "title": "Inspections",
+      "type": "array"
+    },
+    "reason": {
+      "title": "Reason",
+      "type": "string"
+    },
+    "human_inspector_review_required": {
+      "const": true,
+      "title": "Human Inspector Review Required",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "explanation",
+    "status",
+    "higher_review_priority",
+    "inspections",
+    "reason",
+    "human_inspector_review_required"
+  ],
+  "title": "InspectionComparison",
+  "type": "object"
+}
