@@ -1,0 +1,49 @@
+{
+  "properties": {
+    "level": {
+      "enum": [
+        "Low",
+        "Moderate",
+        "High",
+        "Uncertain"
+      ],
+      "title": "Level",
+      "type": "string"
+    },
+    "justification": {
+      "title": "Justification",
+      "type": "string"
+    },
+    "rules_fired": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Rules Fired",
+      "type": "array"
+    },
+    "rubric_version": {
+      "default": "provisional_visual_v1",
+      "title": "Rubric Version",
+      "type": "string"
+    },
+    "supporting_visible_evidence": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Supporting Visible Evidence"
+    }
+  },
+  "required": [
+    "level",
+    "justification",
+    "rules_fired"
+  ],
+  "title": "SeverityAssessment",
+  "type": "object"
+}
