@@ -1,0 +1,916 @@
+{
+  "type": "array",
+  "items": {
+    "type": "object",
+    "properties": {
+      "crack": {
+        "type": "object",
+        "properties": {
+          "detector": {
+            "enum": [
+              "yes",
+              "no",
+              "uncertain"
+            ]
+          },
+          "regions": {
+            "type": "object",
+            "properties": {
+              "raw": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "peak_xy",
+                      "frame_wh",
+                      "region"
+                    ],
+                    "properties": {
+                      "peak_xy": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      },
+                      "frame_wh": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      },
+                      "region": {
+                        "enum": [
+                          "upper left",
+                          "upper center",
+                          "upper right",
+                          "middle left",
+                          "middle center",
+                          "middle right",
+                          "lower left",
+                          "lower center",
+                          "lower right"
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "filtered": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "peak_xy",
+                      "frame_wh",
+                      "region"
+                    ],
+                    "properties": {
+                      "peak_xy": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      },
+                      "frame_wh": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      },
+                      "region": {
+                        "enum": [
+                          "upper left",
+                          "upper center",
+                          "upper right",
+                          "middle left",
+                          "middle center",
+                          "middle right",
+                          "lower left",
+                          "lower center",
+                          "lower right"
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "qwen_gate": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "peak_xy",
+                      "frame_wh",
+                      "region"
+                    ],
+                    "properties": {
+                      "peak_xy": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      },
+                      "frame_wh": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      },
+                      "region": {
+                        "enum": [
+                          "upper left",
+                          "upper center",
+                          "upper right",
+                          "middle left",
+                          "middle center",
+                          "middle right",
+                          "lower left",
+                          "lower center",
+                          "lower right"
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "hybrid": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "peak_xy",
+                      "frame_wh",
+                      "region"
+                    ],
+                    "properties": {
+                      "peak_xy": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      },
+                      "frame_wh": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      },
+                      "region": {
+                        "enum": [
+                          "upper left",
+                          "upper center",
+                          "upper right",
+                          "middle left",
+                          "middle center",
+                          "middle right",
+                          "lower left",
+                          "lower center",
+                          "lower right"
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "raw",
+              "filtered",
+              "qwen_gate",
+              "hybrid"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "detector",
+          "regions"
+        ],
+        "additionalProperties": false
+      },
+      "corrosion": {
+        "type": "object",
+        "properties": {
+          "detector": {
+            "enum": [
+              "yes",
+              "no",
+              "uncertain"
+            ]
+          },
+          "regions": {
+            "type": "object",
+            "properties": {
+              "raw": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "peak_xy",
+                      "frame_wh",
+                      "region"
+                    ],
+                    "properties": {
+                      "peak_xy": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      },
+                      "frame_wh": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      },
+                      "region": {
+                        "enum": [
+                          "upper left",
+                          "upper center",
+                          "upper right",
+                          "middle left",
+                          "middle center",
+                          "middle right",
+                          "lower left",
+                          "lower center",
+                          "lower right"
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "filtered": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "peak_xy",
+                      "frame_wh",
+                      "region"
+                    ],
+                    "properties": {
+                      "peak_xy": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      },
+                      "frame_wh": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      },
+                      "region": {
+                        "enum": [
+                          "upper left",
+                          "upper center",
+                          "upper right",
+                          "middle left",
+                          "middle center",
+                          "middle right",
+                          "lower left",
+                          "lower center",
+                          "lower right"
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "qwen_gate": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "peak_xy",
+                      "frame_wh",
+                      "region"
+                    ],
+                    "properties": {
+                      "peak_xy": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      },
+                      "frame_wh": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      },
+                      "region": {
+                        "enum": [
+                          "upper left",
+                          "upper center",
+                          "upper right",
+                          "middle left",
+                          "middle center",
+                          "middle right",
+                          "lower left",
+                          "lower center",
+                          "lower right"
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "hybrid": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "peak_xy",
+                      "frame_wh",
+                      "region"
+                    ],
+                    "properties": {
+                      "peak_xy": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      },
+                      "frame_wh": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      },
+                      "region": {
+                        "enum": [
+                          "upper left",
+                          "upper center",
+                          "upper right",
+                          "middle left",
+                          "middle center",
+                          "middle right",
+                          "lower left",
+                          "lower center",
+                          "lower right"
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "raw",
+              "filtered",
+              "qwen_gate",
+              "hybrid"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "detector",
+          "regions"
+        ],
+        "additionalProperties": false
+      },
+      "spalling": {
+        "type": "object",
+        "properties": {
+          "detector": {
+            "enum": [
+              "yes",
+              "no",
+              "uncertain"
+            ]
+          },
+          "regions": {
+            "type": "object",
+            "properties": {
+              "raw": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "peak_xy",
+                      "frame_wh",
+                      "region"
+                    ],
+                    "properties": {
+                      "peak_xy": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      },
+                      "frame_wh": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      },
+                      "region": {
+                        "enum": [
+                          "upper left",
+                          "upper center",
+                          "upper right",
+                          "middle left",
+                          "middle center",
+                          "middle right",
+                          "lower left",
+                          "lower center",
+                          "lower right"
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "filtered": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "peak_xy",
+                      "frame_wh",
+                      "region"
+                    ],
+                    "properties": {
+                      "peak_xy": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      },
+                      "frame_wh": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      },
+                      "region": {
+                        "enum": [
+                          "upper left",
+                          "upper center",
+                          "upper right",
+                          "middle left",
+                          "middle center",
+                          "middle right",
+                          "lower left",
+                          "lower center",
+                          "lower right"
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "qwen_gate": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "peak_xy",
+                      "frame_wh",
+                      "region"
+                    ],
+                    "properties": {
+                      "peak_xy": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      },
+                      "frame_wh": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      },
+                      "region": {
+                        "enum": [
+                          "upper left",
+                          "upper center",
+                          "upper right",
+                          "middle left",
+                          "middle center",
+                          "middle right",
+                          "lower left",
+                          "lower center",
+                          "lower right"
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "hybrid": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "peak_xy",
+                      "frame_wh",
+                      "region"
+                    ],
+                    "properties": {
+                      "peak_xy": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      },
+                      "frame_wh": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      },
+                      "region": {
+                        "enum": [
+                          "upper left",
+                          "upper center",
+                          "upper right",
+                          "middle left",
+                          "middle center",
+                          "middle right",
+                          "lower left",
+                          "lower center",
+                          "lower right"
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "raw",
+              "filtered",
+              "qwen_gate",
+              "hybrid"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "detector",
+          "regions"
+        ],
+        "additionalProperties": false
+      },
+      "exposed_reinforcement": {
+        "type": "object",
+        "properties": {
+          "detector": {
+            "enum": [
+              "yes",
+              "no",
+              "uncertain"
+            ]
+          },
+          "regions": {
+            "type": "object",
+            "properties": {
+              "raw": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "peak_xy",
+                      "frame_wh",
+                      "region"
+                    ],
+                    "properties": {
+                      "peak_xy": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      },
+                      "frame_wh": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      },
+                      "region": {
+                        "enum": [
+                          "upper left",
+                          "upper center",
+                          "upper right",
+                          "middle left",
+                          "middle center",
+                          "middle right",
+                          "lower left",
+                          "lower center",
+                          "lower right"
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "filtered": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "peak_xy",
+                      "frame_wh",
+                      "region"
+                    ],
+                    "properties": {
+                      "peak_xy": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      },
+                      "frame_wh": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      },
+                      "region": {
+                        "enum": [
+                          "upper left",
+                          "upper center",
+                          "upper right",
+                          "middle left",
+                          "middle center",
+                          "middle right",
+                          "lower left",
+                          "lower center",
+                          "lower right"
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "qwen_gate": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "peak_xy",
+                      "frame_wh",
+                      "region"
+                    ],
+                    "properties": {
+                      "peak_xy": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      },
+                      "frame_wh": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      },
+                      "region": {
+                        "enum": [
+                          "upper left",
+                          "upper center",
+                          "upper right",
+                          "middle left",
+                          "middle center",
+                          "middle right",
+                          "lower left",
+                          "lower center",
+                          "lower right"
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "hybrid": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "peak_xy",
+                      "frame_wh",
+                      "region"
+                    ],
+                    "properties": {
+                      "peak_xy": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      },
+                      "frame_wh": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      },
+                      "region": {
+                        "enum": [
+                          "upper left",
+                          "upper center",
+                          "upper right",
+                          "middle left",
+                          "middle center",
+                          "middle right",
+                          "lower left",
+                          "lower center",
+                          "lower right"
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "raw",
+              "filtered",
+              "qwen_gate",
+              "hybrid"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "detector",
+          "regions"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "required": [
+      "crack",
+      "corrosion",
+      "spalling",
+      "exposed_reinforcement"
+    ],
+    "additionalProperties": false
+  },
+  "description": "samples/hybrid.json screening array, in original portal order. original_comparison is the pre-existing portal comparison, not a mask-derived result."
+}
