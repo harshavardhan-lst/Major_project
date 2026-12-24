@@ -1,0 +1,21 @@
+# BI-RD-001 — local research export contains private photographs and reports
+*
+!.gitignore
+
+# Only reviewed interface definitions are public.
+!/schemas/
+!/schemas/DetectorAnswers.json
+!/schemas/QwenStages.json
+!/schemas/StructuredObservation.json
+!/schemas/VisionResult.json
+!/schemas/arrays.json
+!/schemas/SegFormerExamples.json
+!/schemas/HybridScreening.json
+!/schemas/VisualAttributes.json
+!/schemas/SeverityCall.json
+!/schemas/SeverityAssessment.json
+!/schemas/TargetReview.json
+!/schemas/Report.json
+!/schemas/Inspection.json
+!/schemas/ReviewerPair.json
+!/schemas/Comparison.json
