@@ -20,6 +20,7 @@ it('starts unconfirmed, sends separate observations and invalidates stale review
   const { unmount } = render(<VisualReview comparison={pair} />)
   try {
     fireEvent.click(screen.getByText('Engineer-Assisted Assessment'))
+    expect(screen.getAllByRole('checkbox').every(box => (box as HTMLInputElement).disabled)).toBe(true)
     fireEvent.change(screen.getAllByLabelText('Position in view')[0], { target: { value: 'upper' } })
     fireEvent.click(screen.getByText('Compare engineer observations'))
     await waitFor(() => expect(post).toHaveBeenCalledOnce())
@@ -29,10 +30,12 @@ it('starts unconfirmed, sends separate observations and invalidates stale review
       { inspection_id: 'second', confirmed: false, findings: { crack: fields } },
     ])
     await screen.findByText(/Engineer-assisted result/)
-    fireEvent.click(screen.getAllByRole('checkbox')[1])
+    fireEvent.change(screen.getAllByLabelText('Spread on visible surface')[0], { target: { value: 'localized' } })
+    fireEvent.change(screen.getAllByLabelText('Visible material effect')[0], { target: { value: 'hairline' } })
     expect(screen.queryByText(/Engineer-assisted result/)).toBeNull()
     fireEvent.click(screen.getAllByRole('checkbox')[0])
+    expect((screen.getAllByRole('checkbox')[0] as HTMLInputElement).checked).toBe(true)
     fireEvent.change(screen.getAllByLabelText('Position in view')[0], { target: { value: 'lower' } })
-    expect(screen.getAllByRole('checkbox').map(box => (box as HTMLInputElement).checked)).toEqual([false, true])
+    expect(screen.getAllByRole('checkbox').map(box => (box as HTMLInputElement).checked)).toEqual([false, false])
   } finally { unmount(); post.mockRestore() }
 })
