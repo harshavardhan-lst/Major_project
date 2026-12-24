@@ -2,6 +2,18 @@
 
 **BridgeInspect AI** is a final-year B.Tech project for reviewing bridge photographs. Engineers can inspect two images independently, review the visual evidence and compare saved reports to decide which site needs earlier professional attention.
 
+## Academic demonstration
+
+[Launch on Windows](#run-the-local-validation-website) · [Deployment and demo checklist](docs/engineering/portal-deployment.md) · [Completion report](docs/engineering/completion.md) · [Visual screening criteria](docs/engineering/visual-screening.md)
+
+Sign in as an approved engineer, open **New inspection**, and select two different photos. The portal saves an automated report per successful upload. Compare the pair immediately or open **Compare inspections** from history. Comparison returns three sentences and one outcome — review Bridge 1 first, review Bridge 2 first, equal visual priority, or insufficient evidence.
+
+| Evidence shown | Meaning |
+| --- | --- |
+| Automated assessment | Qwen findings and provisional rule-based grades. Open technical evidence for limitations and retrieved guidance. |
+| Unresolved | Leave unknown fields uncertain. Missing evidence never means low severity. |
+| Engineer-Assisted Assessment | A separate temporary calculation using observations confirmed by the signed-in engineer. Editing a field clears that bridge's confirmation. Original reports remain unchanged. |
+
 ## Project status
 
 **Local validation only.** The portal and trained CPU inference path are implemented. The latest independent evaluation fell below the required finding coverage, so the system remains a research prototype. Engineers review all findings and make maintenance decisions.
@@ -14,17 +26,21 @@
 | Assessment | The rubric assesses visual severity separately from damage presence. A supported finding can still have **Uncertain** severity. |
 | Comparison | Local CPU mode uses verified guidelines with matching damage tags from the checked FAISS catalog to conserve memory. Other modes retain MiniLM vector search. Guidance provides context only. |
 
-### Latest validation results
+### Validation and limitations
+
+The live website uses **Qwen**. The preserved Qwen + raw SegFormer pipeline cross-checks candidate locations offline. On 40 additional photographs it achieved 84.4% image/class precision and 64.4% recall, but pooled mask IoU was 37.4%. Masks cannot establish reliable damage dimensions, grade or priority. This is a separate evaluation from the portal results below.
 
 On 22 December 2026 the guarded worker completed 40 fresh dacl10k photos with 155 known class decisions. Final reports had 20 true positives, 4 false positives and 36 misses including abstentions. Precision was **83.33%**, recall **35.71%** and F1 **50.00%**. Median warm inspection time was 30.70 seconds. One paging interruption required automatic resume. All 40 severity assessments were **Uncertain**. No independent engineering severity grades or priority decisions were available to measure agreement.
 
-Chromium verified a real two-photo run through the local API using a temporary account and database. Both reports had matching input hashes and retrieved guidelines. Both views were limited and comparison deferred in both orders. Browser time includes worker startup, adapter checks and memory preflight for each photo.
+Chromium verified fresh two-photo uploads in both orders on 24 December 2026. The comparisons took 95.91 and 93.44 seconds, including model startup and safeguards. The same photo retained its findings, references and Uncertain grade in either position. Both comparisons requested review. Reports persisted through logout and sign-in. One earlier attempt stopped under paging pressure. See the [completion report](docs/engineering/completion.md) for resource measurements and local screenshot locations.
 
 For supported findings, open **Engineer-Assisted Assessment** below the comparison. Check the original photographs independently before selecting position, spread and material effects. Leave unclear observations uncertain. Confirm only if every indication is resolved and the view is adequate. Editing a selection clears confirmation for that bridge. Choose **Compare engineer observations** to apply the provisional rubric. The result is temporary and leaves saved automated reports and notes unchanged.
 
 Reliable automated severity and fully automated inspection priority remain open requirements. Neither screening mode establishes structural safety.
 
-## Optional segmentation evaluation
+## Archived segmentation evaluation
+
+The following material documents earlier research. No training or dataset preparation is required to run the existing portal.
 
 **Current training package.** Use [BridgeInspect-refined.ipynb](experiments/segformer/BridgeInspect-refined.ipynb) in a fresh free Colab GPU runtime. Upload `outputs/segformer-refined/development.zip` in the Files pane and run all. Keep the resulting `BridgeInspect-refined.zip` in Downloads. Run `.\experiments\segformer\evaluate.ps1 -Refined` exactly once on the frozen candidate, resuming only if interrupted. The 80 fresh test images stay local. The previous 64 test images are excluded. Scores on these different splits are not a paired comparison.
 
