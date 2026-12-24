@@ -1,0 +1,348 @@
+{
+  "type": "object",
+  "properties": {
+    "model": {
+      "type": "string"
+    },
+    "provider": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "cases": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "image": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "seconds": {
+            "type": "number",
+            "minimum": 0
+          },
+          "frame": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "classes": {
+            "type": "object",
+            "properties": {
+              "crack": {
+                "type": "object",
+                "properties": {
+                  "positive_pixels": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "threshold": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "proposal": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "peak_xy",
+                          "frame_wh",
+                          "region"
+                        ],
+                        "properties": {
+                          "peak_xy": {
+                            "type": "array",
+                            "items": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "minItems": 2,
+                            "maxItems": 2
+                          },
+                          "frame_wh": {
+                            "type": "array",
+                            "items": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "minItems": 2,
+                            "maxItems": 2
+                          },
+                          "region": {
+                            "enum": [
+                              "upper left",
+                              "upper center",
+                              "upper right",
+                              "middle left",
+                              "middle center",
+                              "middle right",
+                              "lower left",
+                              "lower center",
+                              "lower right"
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "positive_pixels",
+                  "threshold",
+                  "proposal"
+                ],
+                "additionalProperties": false
+              },
+              "corrosion": {
+                "type": "object",
+                "properties": {
+                  "positive_pixels": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "threshold": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "proposal": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "peak_xy",
+                          "frame_wh",
+                          "region"
+                        ],
+                        "properties": {
+                          "peak_xy": {
+                            "type": "array",
+                            "items": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "minItems": 2,
+                            "maxItems": 2
+                          },
+                          "frame_wh": {
+                            "type": "array",
+                            "items": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "minItems": 2,
+                            "maxItems": 2
+                          },
+                          "region": {
+                            "enum": [
+                              "upper left",
+                              "upper center",
+                              "upper right",
+                              "middle left",
+                              "middle center",
+                              "middle right",
+                              "lower left",
+                              "lower center",
+                              "lower right"
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "positive_pixels",
+                  "threshold",
+                  "proposal"
+                ],
+                "additionalProperties": false
+              },
+              "spalling": {
+                "type": "object",
+                "properties": {
+                  "positive_pixels": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "threshold": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "proposal": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "peak_xy",
+                          "frame_wh",
+                          "region"
+                        ],
+                        "properties": {
+                          "peak_xy": {
+                            "type": "array",
+                            "items": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "minItems": 2,
+                            "maxItems": 2
+                          },
+                          "frame_wh": {
+                            "type": "array",
+                            "items": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "minItems": 2,
+                            "maxItems": 2
+                          },
+                          "region": {
+                            "enum": [
+                              "upper left",
+                              "upper center",
+                              "upper right",
+                              "middle left",
+                              "middle center",
+                              "middle right",
+                              "lower left",
+                              "lower center",
+                              "lower right"
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "positive_pixels",
+                  "threshold",
+                  "proposal"
+                ],
+                "additionalProperties": false
+              },
+              "exposed_reinforcement": {
+                "type": "object",
+                "properties": {
+                  "positive_pixels": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "threshold": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "proposal": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "peak_xy",
+                          "frame_wh",
+                          "region"
+                        ],
+                        "properties": {
+                          "peak_xy": {
+                            "type": "array",
+                            "items": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "minItems": 2,
+                            "maxItems": 2
+                          },
+                          "frame_wh": {
+                            "type": "array",
+                            "items": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "minItems": 2,
+                            "maxItems": 2
+                          },
+                          "region": {
+                            "enum": [
+                              "upper left",
+                              "upper center",
+                              "upper right",
+                              "middle left",
+                              "middle center",
+                              "middle right",
+                              "lower left",
+                              "lower center",
+                              "lower right"
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "positive_pixels",
+                  "threshold",
+                  "proposal"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "crack",
+              "corrosion",
+              "spalling",
+              "exposed_reinforcement"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "image",
+          "sha256",
+          "seconds",
+          "frame",
+          "classes"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "peak_bytes": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "model",
+    "provider",
+    "cases",
+    "peak_bytes"
+  ],
+  "additionalProperties": false
+}
