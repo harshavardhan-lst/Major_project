@@ -1,0 +1,23 @@
+{
+  "type": "object",
+  "properties": {
+    "observation": {
+      "$ref": "StructuredObservation.json"
+    },
+    "attributes": {
+      "anyOf": [
+        {
+          "$ref": "VisualAttributes.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "observation"
+  ],
+  "additionalProperties": false,
+  "description": "Inputs to assess_severity. attributes is keyword-only. See SeverityAssessment.json for output."
+}
