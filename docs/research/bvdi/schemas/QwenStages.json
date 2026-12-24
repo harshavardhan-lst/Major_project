@@ -1,0 +1,804 @@
+{
+  "detector": {
+    "crack": "Is a visible fracture or crack present in the material? Answer only Yes, No, or Uncertain.",
+    "corrosion": "Is visible corrosion present on metallic material? Answer only Yes, No, or Uncertain.",
+    "spalling": "Is concrete surface material visibly missing or detached? Answer only Yes, No, or Uncertain.",
+    "exposed_reinforcement": "Is reinforcing steel visibly exposed through damaged concrete? Answer only Yes, No, or Uncertain."
+  },
+  "survey": {
+    "prompt": "Survey this bridge photo. Report view, ambiguous marks, and the main component. For each keyed feature, supply its upper/middle/lower photo band and a short physical cue, or null if unclear or absent. Crack means fracture, corrosion means rust on metal, spalling means missing concrete with a broken edge, rough exposed aggregate or recess, and exposed reinforcement means bars emerging from concrete. A seam, shadow, stain, or line alone is not concrete loss. Never guess.",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "view": {
+          "type": "string",
+          "enum": [
+            "clear",
+            "limited",
+            "uncertain"
+          ]
+        },
+        "ambiguous": {
+          "type": "boolean"
+        },
+        "component": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 150
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "crack": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "region": {
+                  "type": "string",
+                  "enum": [
+                    "upper",
+                    "middle",
+                    "lower"
+                  ]
+                },
+                "cue": {
+                  "type": "string",
+                  "maxLength": 150
+                }
+              },
+              "required": [
+                "region",
+                "cue"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "corrosion": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "region": {
+                  "type": "string",
+                  "enum": [
+                    "upper",
+                    "middle",
+                    "lower"
+                  ]
+                },
+                "cue": {
+                  "type": "string",
+                  "maxLength": 150
+                }
+              },
+              "required": [
+                "region",
+                "cue"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "spalling": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "region": {
+                  "type": "string",
+                  "enum": [
+                    "upper",
+                    "middle",
+                    "lower"
+                  ]
+                },
+                "cue": {
+                  "type": "string",
+                  "maxLength": 150
+                }
+              },
+              "required": [
+                "region",
+                "cue"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "exposed_reinforcement": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "region": {
+                  "type": "string",
+                  "enum": [
+                    "upper",
+                    "middle",
+                    "lower"
+                  ]
+                },
+                "cue": {
+                  "type": "string",
+                  "maxLength": 150
+                }
+              },
+              "required": [
+                "region",
+                "cue"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "view",
+        "ambiguous",
+        "component",
+        "crack",
+        "corrosion",
+        "spalling",
+        "exposed_reinforcement"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "clarification": {
+    "crack": {
+      "type": "object",
+      "properties": {
+        "crack": {
+          "type": "object",
+          "properties": {
+            "feature": {
+              "type": "string",
+              "enum": [
+                "surface_discontinuity",
+                "joint_or_mark_only",
+                "outside_view",
+                "uncertain"
+              ]
+            },
+            "cue": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "feature",
+            "cue"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "crack"
+      ],
+      "additionalProperties": false
+    },
+    "corrosion": {
+      "type": "object",
+      "properties": {
+        "corrosion": {
+          "type": "object",
+          "properties": {
+            "feature": {
+              "type": "string",
+              "enum": [
+                "oxidation_on_metal",
+                "stain_on_nonmetal_only",
+                "outside_view",
+                "uncertain"
+              ]
+            },
+            "cue": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "feature",
+            "cue"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "corrosion"
+      ],
+      "additionalProperties": false
+    },
+    "spalling": {
+      "type": "object",
+      "properties": {
+        "spalling": {
+          "type": "object",
+          "properties": {
+            "feature": {
+              "type": "string",
+              "enum": [
+                "missing_or_detached_concrete",
+                "intact_cover_or_line_only",
+                "outside_view",
+                "uncertain"
+              ]
+            },
+            "cue": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "feature",
+            "cue"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "spalling"
+      ],
+      "additionalProperties": false
+    },
+    "exposed_reinforcement": {
+      "type": "object",
+      "properties": {
+        "exposed_reinforcement": {
+          "type": "object",
+          "properties": {
+            "feature": {
+              "type": "string",
+              "enum": [
+                "metal_emerging_from_concrete",
+                "external_hardware_only",
+                "outside_view",
+                "uncertain"
+              ]
+            },
+            "cue": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "feature",
+            "cue"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "exposed_reinforcement"
+      ],
+      "additionalProperties": false
+    },
+    "crack+corrosion": {
+      "type": "object",
+      "properties": {
+        "crack": {
+          "type": "object",
+          "properties": {
+            "feature": {
+              "type": "string",
+              "enum": [
+                "surface_discontinuity",
+                "joint_or_mark_only",
+                "outside_view",
+                "uncertain"
+              ]
+            },
+            "cue": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "feature",
+            "cue"
+          ],
+          "additionalProperties": false
+        },
+        "corrosion": {
+          "type": "object",
+          "properties": {
+            "feature": {
+              "type": "string",
+              "enum": [
+                "oxidation_on_metal",
+                "stain_on_nonmetal_only",
+                "outside_view",
+                "uncertain"
+              ]
+            },
+            "cue": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "feature",
+            "cue"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "crack",
+        "corrosion"
+      ],
+      "additionalProperties": false
+    },
+    "crack+spalling": {
+      "type": "object",
+      "properties": {
+        "crack": {
+          "type": "object",
+          "properties": {
+            "feature": {
+              "type": "string",
+              "enum": [
+                "surface_discontinuity",
+                "joint_or_mark_only",
+                "outside_view",
+                "uncertain"
+              ]
+            },
+            "cue": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "feature",
+            "cue"
+          ],
+          "additionalProperties": false
+        },
+        "spalling": {
+          "type": "object",
+          "properties": {
+            "feature": {
+              "type": "string",
+              "enum": [
+                "missing_or_detached_concrete",
+                "intact_cover_or_line_only",
+                "outside_view",
+                "uncertain"
+              ]
+            },
+            "cue": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "feature",
+            "cue"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "crack",
+        "spalling"
+      ],
+      "additionalProperties": false
+    },
+    "crack+exposed_reinforcement": {
+      "type": "object",
+      "properties": {
+        "crack": {
+          "type": "object",
+          "properties": {
+            "feature": {
+              "type": "string",
+              "enum": [
+                "surface_discontinuity",
+                "joint_or_mark_only",
+                "outside_view",
+                "uncertain"
+              ]
+            },
+            "cue": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "feature",
+            "cue"
+          ],
+          "additionalProperties": false
+        },
+        "exposed_reinforcement": {
+          "type": "object",
+          "properties": {
+            "feature": {
+              "type": "string",
+              "enum": [
+                "metal_emerging_from_concrete",
+                "external_hardware_only",
+                "outside_view",
+                "uncertain"
+              ]
+            },
+            "cue": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "feature",
+            "cue"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "crack",
+        "exposed_reinforcement"
+      ],
+      "additionalProperties": false
+    },
+    "corrosion+spalling": {
+      "type": "object",
+      "properties": {
+        "corrosion": {
+          "type": "object",
+          "properties": {
+            "feature": {
+              "type": "string",
+              "enum": [
+                "oxidation_on_metal",
+                "stain_on_nonmetal_only",
+                "outside_view",
+                "uncertain"
+              ]
+            },
+            "cue": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "feature",
+            "cue"
+          ],
+          "additionalProperties": false
+        },
+        "spalling": {
+          "type": "object",
+          "properties": {
+            "feature": {
+              "type": "string",
+              "enum": [
+                "missing_or_detached_concrete",
+                "intact_cover_or_line_only",
+                "outside_view",
+                "uncertain"
+              ]
+            },
+            "cue": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "feature",
+            "cue"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "corrosion",
+        "spalling"
+      ],
+      "additionalProperties": false
+    },
+    "corrosion+exposed_reinforcement": {
+      "type": "object",
+      "properties": {
+        "corrosion": {
+          "type": "object",
+          "properties": {
+            "feature": {
+              "type": "string",
+              "enum": [
+                "oxidation_on_metal",
+                "stain_on_nonmetal_only",
+                "outside_view",
+                "uncertain"
+              ]
+            },
+            "cue": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "feature",
+            "cue"
+          ],
+          "additionalProperties": false
+        },
+        "exposed_reinforcement": {
+          "type": "object",
+          "properties": {
+            "feature": {
+              "type": "string",
+              "enum": [
+                "metal_emerging_from_concrete",
+                "external_hardware_only",
+                "outside_view",
+                "uncertain"
+              ]
+            },
+            "cue": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "feature",
+            "cue"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "corrosion",
+        "exposed_reinforcement"
+      ],
+      "additionalProperties": false
+    },
+    "spalling+exposed_reinforcement": {
+      "type": "object",
+      "properties": {
+        "spalling": {
+          "type": "object",
+          "properties": {
+            "feature": {
+              "type": "string",
+              "enum": [
+                "missing_or_detached_concrete",
+                "intact_cover_or_line_only",
+                "outside_view",
+                "uncertain"
+              ]
+            },
+            "cue": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "feature",
+            "cue"
+          ],
+          "additionalProperties": false
+        },
+        "exposed_reinforcement": {
+          "type": "object",
+          "properties": {
+            "feature": {
+              "type": "string",
+              "enum": [
+                "metal_emerging_from_concrete",
+                "external_hardware_only",
+                "outside_view",
+                "uncertain"
+              ]
+            },
+            "cue": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "feature",
+            "cue"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "spalling",
+        "exposed_reinforcement"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "attributes": {
+    "prompts": {
+      "crack": "Where is the fracture? Look for a hairline trace or visible displacement of concrete at its edges. JSON only. Use uncertain for unsupported fields. Location: 2-3 words in the frame. Evidence: ONE phrase under 15 words, repeat location, name visible material change and spread. Stop there. No measurements, causes or safety claims.",
+      "corrosion": "Where is rust on the metal? Look for surface rust or visibly deep pits in the metal. JSON only. Use uncertain for unsupported fields. Location: 2-3 words in the frame. Evidence: ONE phrase under 15 words, repeat location, name visible material change and spread. Stop there. No measurements, causes or safety claims.",
+      "spalling": "Where is concrete missing? Look for shallow chipping, a deep cavity, or large detached concrete pieces. JSON only. Use uncertain for unsupported fields. Location: 2-3 words in the frame. Evidence: ONE phrase under 15 words, repeat location, name visible material change and spread. Stop there. No measurements, causes or safety claims.",
+      "exposed_reinforcement": "Where are reinforcing bars exposed? Describe the bars and any visible material change at the exposure. JSON only. Use uncertain for unsupported fields. Location: 2-3 words in the frame. Evidence: ONE phrase under 15 words, repeat location, name visible material change and spread. Stop there. No measurements, causes or safety claims."
+    },
+    "schema": {
+      "type": "object",
+      "properties": {
+        "extent": {
+          "type": "string",
+          "enum": [
+            "localized",
+            "distributed",
+            "widespread",
+            "uncertain"
+          ]
+        },
+        "location": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "appearance": {
+          "type": "string",
+          "enum": [
+            "superficial",
+            "pronounced",
+            "uncertain"
+          ]
+        },
+        "evidence": {
+          "type": "string",
+          "maxLength": 150
+        }
+      },
+      "required": [
+        "extent",
+        "location",
+        "appearance",
+        "evidence"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "review_effects": {
+    "crack": {
+      "hairline": "superficial",
+      "displaced concrete": "pronounced"
+    },
+    "spalling": {
+      "shallow chipping": "superficial",
+      "large detached pieces": "pronounced"
+    },
+    "corrosion": {
+      "surface-only rust": "superficial",
+      "deep pits in metal": "pronounced"
+    },
+    "exposed_reinforcement": {
+      "deep pits in exposed bars": "pronounced"
+    }
+  }
+}
