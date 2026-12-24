@@ -1,0 +1,231 @@
+{
+  "$defs": {
+    "ScreenedFinding": {
+      "properties": {
+        "damage_type": {
+          "title": "Damage Type",
+          "type": "string"
+        },
+        "bridge_component": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Bridge Component"
+        },
+        "damage_location": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Damage Location"
+        },
+        "visual_extent": {
+          "title": "Visual Extent",
+          "type": "string"
+        },
+        "visible_span": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Visible Span"
+        },
+        "visual_severity": {
+          "$ref": "#/$defs/SeverityAssessment"
+        },
+        "visual_attributes": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/VisualAttributes"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "damage_type",
+        "bridge_component",
+        "damage_location",
+        "visual_extent",
+        "visible_span",
+        "visual_severity"
+      ],
+      "title": "ScreenedFinding",
+      "type": "object"
+    },
+    "SeverityAssessment": {
+      "properties": {
+        "level": {
+          "enum": [
+            "Low",
+            "Moderate",
+            "High",
+            "Uncertain"
+          ],
+          "title": "Level",
+          "type": "string"
+        },
+        "justification": {
+          "title": "Justification",
+          "type": "string"
+        },
+        "rules_fired": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Rules Fired",
+          "type": "array"
+        },
+        "rubric_version": {
+          "default": "provisional_visual_v1",
+          "title": "Rubric Version",
+          "type": "string"
+        },
+        "supporting_visible_evidence": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Supporting Visible Evidence"
+        }
+      },
+      "required": [
+        "level",
+        "justification",
+        "rules_fired"
+      ],
+      "title": "SeverityAssessment",
+      "type": "object"
+    },
+    "VisualAttributes": {
+      "properties": {
+        "extent": {
+          "default": "uncertain",
+          "enum": [
+            "localized",
+            "distributed",
+            "widespread",
+            "uncertain"
+          ],
+          "title": "Extent",
+          "type": "string"
+        },
+        "appearance": {
+          "default": "uncertain",
+          "enum": [
+            "superficial",
+            "pronounced",
+            "uncertain"
+          ],
+          "title": "Appearance",
+          "type": "string"
+        },
+        "location": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Location"
+        },
+        "evidence": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Evidence"
+        },
+        "incomplete_description": {
+          "default": false,
+          "title": "Incomplete Description",
+          "type": "boolean"
+        },
+        "physical_observations": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Physical Observations",
+          "type": "array"
+        }
+      },
+      "title": "VisualAttributes",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "predictions": {
+      "additionalProperties": {
+        "enum": [
+          "yes",
+          "no",
+          "uncertain"
+        ],
+        "type": "string"
+      },
+      "title": "Predictions",
+      "type": "object"
+    },
+    "view_quality": {
+      "enum": [
+        "clear",
+        "limited",
+        "uncertain"
+      ],
+      "title": "View Quality",
+      "type": "string"
+    },
+    "findings": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/ScreenedFinding"
+      },
+      "title": "Findings",
+      "type": "array"
+    },
+    "unresolved_damage_types": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Unresolved Damage Types",
+      "type": "array"
+    }
+  },
+  "required": [
+    "predictions",
+    "view_quality"
+  ],
+  "title": "TargetReview",
+  "type": "object"
+}
