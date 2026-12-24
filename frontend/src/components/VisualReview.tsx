@@ -28,8 +28,11 @@ export function VisualReview({ comparison }: { comparison: InspectionComparison 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const { inspections } = comparison
+  const [remaining, setRemaining] = useState(() => inspections.map(item => item.damage_types.length * 3))
   if (!inspections.every(item => item.run_kind === 'model' && item.visible_evidence &&
-    item.damage_types.length && item.damage_types.every(label => Object.hasOwn(effects, label)))) return null
+    item.damage_types.length && item.damage_types.every(label => Object.hasOwn(effects, label)))) {
+    return <p className="panel content-panel">Engineer-assisted grading requires two model reports with supported findings. Review the original photos if evidence is missing.</p>
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -47,34 +50,49 @@ export function VisualReview({ comparison }: { comparison: InspectionComparison 
 
   return <details className="panel content-panel assisted-review">
     <summary>Engineer-Assisted Assessment</summary>
-    <p>Check each original photo independently. Leave any unclear or unlisted effect uncertain. Your observations apply only to this comparison and never replace the saved automated results.</p>
+    <p>Check each original photo independently. Leave unclear or unlisted effects uncertain. This review is temporary. Leaving the comparison clears your entries and keeps both automated reports unchanged.</p>
+    <p><strong>Spread guide</strong> · Localized means one small area, distributed means separate areas, and widespread means much of the visible surface. Do not infer depth or size from the photo.</p>
     <form className="page-stack" onChange={event => {
       setResult(undefined)
       setError('')
       if (event.target instanceof HTMLSelectElement) {
-        const confirmation = event.target.closest('fieldset')?.querySelector<HTMLInputElement>('input[type=checkbox]')
+        const group = event.target.closest('fieldset')
+        if (!group) return
+        const count = Array.from(group.querySelectorAll('select')).filter(el => el.value === 'uncertain').length
+        setRemaining(values => values.map((v, i) => i === Number(group.dataset.side) ? count : v))
+        const confirmation = group.querySelector<HTMLInputElement>('input[type=checkbox]')
         if (confirmation) confirmation.checked = false
       }
     }} onSubmit={submit}>
       <div className="comparison-grid">{inspections.map((item, i) =>
-        <fieldset key={item.inspection_id} disabled={busy} className="page-stack panel content-panel">
+        <fieldset key={item.inspection_id} data-side={i} disabled={busy} className="page-stack panel content-panel">
           <legend>Bridge {i + 1} · Image {i ? 'B' : 'A'}</legend>
+          <div className="review-context">
+            <strong>Automated grade · {item.level}</strong>
+            <div>{item.visual_rationale}</div>
+            <div aria-live="polite">{remaining[i] ? `${remaining[i]} unresolved fields` : 'All fields entered. Confirm only after checking the photo.'}</div>
+          </div>
           {item.damage_types.map(label => <div key={label} className="review-form">
             <strong>{labelText(label)}</strong>
             {choice(i + label + 'location', 'Position in view', ['upper', 'middle', 'lower', 'across the frame'])}
             {choice(i + label + 'extent', 'Spread on visible surface', ['localized', 'distributed', 'widespread'])}
             {choice(i + label + 'effect', 'Visible material effect', effects[label])}
           </div>)}
-          <label className="confirm-observations"><input type="checkbox" name={'confirmed' + i} /> I verified the view is clear, confirmed every listed finding and resolved any other indications.</label>
+          <label className="confirm-observations"><input type="checkbox" disabled={remaining[i] > 0} name={'confirmed' + i} /> I verified the view is clear, confirmed every listed finding and resolved any other indications.</label>
         </fieldset>)}</div>
       <button className="btn btn-secondary" disabled={busy}>{busy ? 'Checking observations…' : 'Compare engineer observations'}</button>
       {error && <ErrorNotice message={error} />}
     </form>
     {result && <div role="status" aria-label="Engineer-assisted result" className="assisted-result">
       <h3>Engineer-assisted result · {priorityTitle(result)}</h3>
-      {result.inspections.map((item, i) => <div key={item.inspection_id}>Bridge {i + 1} <SeverityBadge level={item.level} /></div>)}
+      <div className="comparison-grid">{result.inspections.map((item, i) =>
+        <div className="screening-card" key={item.inspection_id}>
+          <strong>Bridge {i + 1} · {item.level === 'Uncertain' ? 'Unresolved' : 'Reviewer-confirmed observations'}</strong>
+          <div>Provisional grade <SeverityBadge level={item.level} /></div>
+          <small>{item.visual_rationale}</small>
+        </div>)}</div>
       <div className="priority-lines">{result.explanation?.map(line => <p key={line}>{line}</p>)}</div>
-      <small>Based on the observations you entered and the provisional rubric. Professional review required.</small>
+      <small>Grades use the provisional rubric and your confirmed observations. Professional review required.</small>
       <details><summary>Review inputs and references</summary>
         {result.inspections.map((item, i) => <div key={item.inspection_id}><strong>Bridge {i + 1}</strong>
           <p>{item.visible_evidence}</p>{item.citations.map(c => <p key={c.locator}>{c.title} · {c.locator} — {c.excerpt}</p>)}</div>)}
