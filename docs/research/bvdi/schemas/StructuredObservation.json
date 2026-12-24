@@ -1,0 +1,74 @@
+{
+  "properties": {
+    "bridge_component": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Bridge Component"
+    },
+    "damage_types": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Damage Types",
+      "type": "array"
+    },
+    "damage_location": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Damage Location"
+    },
+    "visible_evidence": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Visible Evidence"
+    },
+    "uncertainty_reason": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Uncertainty Reason"
+    },
+    "raw_model_response": {
+      "title": "Raw Model Response",
+      "type": "string"
+    },
+    "response_status": {
+      "title": "Response Status",
+      "type": "string"
+    }
+  },
+  "required": [
+    "bridge_component",
+    "damage_types",
+    "damage_location",
+    "visible_evidence",
+    "uncertainty_reason",
+    "raw_model_response",
+    "response_status"
+  ],
+  "title": "StructuredObservation",
+  "type": "object"
+}
