@@ -21,7 +21,7 @@ from src.bridge_inspection.vision.severity import SeverityLevel
 from .auth import AuthService
 from .auth_routes import CurrentUser, Engineer, admin_router, auth_router, current_user
 from .comparison import compare_saved
-from .visual_review import PhotoReview, reviewed_snapshot
+from .visual_review import PhotoReview, reviewed_snapshot, review_result
 from .config import InferenceMode, Settings
 from .database import HistoryFilters, InactiveEngineer, InspectionRequest, inspection_from, review_from
 from .http_security import HttpSecurity, apply_headers
@@ -238,7 +238,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             left, right = reviewed_snapshot(first, a), reviewed_snapshot(second, b)
         except ValueError as exc:
             raise ApiError(422, "invalid_review", "Check all findings and material effects for each photograph.") from exc
-        return compare_saved(left, right, retriever) | {"basis": "engineer_review"}
+        return review_result(compare_saved(left, right, retriever), (left, right))
 
     @router.get("/inspections/{inspection_id}", response_model=Inspection)
     def inspection(inspection_id: UUID, current: Annotated[InspectionService, Depends(service)], user: Engineer):
