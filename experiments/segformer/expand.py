@@ -21,8 +21,8 @@ def group(row):
     return 4
 
 
-def get(row):
-    path = DIR/row["image_path"]
+def get(row, root=DIR):
+    path = root/row["image_path"]
     try:
         if not path.exists():
             for attempt in range(3):
@@ -46,15 +46,17 @@ def get(row):
         return None
 
 
-def build():
+def build(root=DIR, plan=PLAN):
     guard()
-    (DIR/"images").mkdir(exist_ok=True,parents=True)
-    dest = DIR/"extension.json"
+    (root/"images").mkdir(exist_ok=True,parents=True)
+    dest = root/"extension.json"
     if dest.exists():
         raise FileExistsError(dest)
     if digest(ROOT/"split_manifest.json")!=MANIFEST or digest(ROOT/"dacl10k_samples.json")!=INDEX_SHA:
         raise ValueError("Source changed")
     old = read_json(ROOT/"split_manifest.json")["rows"]
+    if root != DIR:
+        old += read_json(DIR/"extension.json")["rows"]
     excluded,signatures = project_exclusions(Path("data"))
     for r in old:
         excluded.add(r["image_id"])
@@ -66,14 +68,14 @@ def build():
     for img in Path("..","Major_projects","images").glob("*.jpg"):
         signatures.append(fingerprint(img.read_bytes()))
     for folder in (Path("experiments"), Path("outputs"), ROOT):
-        excluded.update(p.stem for p in folder.rglob("dacl10k*.jpg") if DIR not in p.parents)
+        excluded.update(p.stem for p in folder.rglob("dacl10k*.jpg") if root not in p.parents)
     samples = read_json(ROOT/"dacl10k_samples.json")["samples"]
     pools,_,_ = candidates(samples,excluded)
     records = {r["name"]:r for r in samples if r.get("name")}
     chosen = []
     skipped = Counter()
     with ThreadPoolExecutor(max_workers=5) as pool:
-        for split,counts in PLAN.items():
+        for split,counts in plan.items():
             for g,n in enumerate(counts):
                 ordered = sorted([r for r in pools[split] if group(r)==g],
                                  key=lambda r:ranking("refined:"+r["image_id"]))
@@ -85,7 +87,7 @@ def build():
                         raise RuntimeError((split,g,added,skipped))
                     ordered=ordered[len(batch):]
                     missing = 0
-                    for row,result in zip(batch,pool.map(get,batch)):
+                    for row,result in zip(batch,pool.map(lambda r: get(r,root),batch)):
                         if result is None:
                             missing+=1
                             skipped["download_or_format"]+=1
@@ -94,7 +96,7 @@ def build():
                         if any(raw_hash==prev or (code^p).bit_count()<=4 for prev,p in signatures):
                             skipped["duplicate"]+=1
                             continue
-                        with Image.open(DIR/row["image_path"]) as photo:
+                        with Image.open(root/row["image_path"]) as photo:
                             meta = records[row["image_id"]]["metadata"]
                             if photo.size!=(meta["width"],meta["height"]):
                                 skipped["metadata"]+=1
@@ -106,7 +108,7 @@ def build():
                     if missing>=8:
                         raise RuntimeError("Source unavailable. Resume with cached files.")
     verify_split(old+chosen)
-    dest.write_text(json.dumps(dict(plan=PLAN,rows=chosen,excluded=len(excluded),
+    dest.write_text(json.dumps(dict(plan=plan,rows=chosen,excluded=len(excluded),
                                     skipped=skipped,original=MANIFEST,gate=GATE),indent=2))
 
 
