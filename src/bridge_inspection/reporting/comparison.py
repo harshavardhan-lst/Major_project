@@ -9,7 +9,21 @@ FEATURES = {"crack": "cracking", "corrosion": "corrosion", "spalling": "concrete
             "exposed_reinforcement": "exposed reinforcing steel"}
 
 
-def describe_bridge(number, item):
+def incomplete_review(item):
+    """Recheck stored target reports before relying on an overall grade."""
+    review = item.get("target_review")
+    if not review:
+        return False  # Legacy reports and separately confirmed engineer snapshots.
+    findings = review.get("findings") or ()
+    labels = {finding["damage_type"] for finding in findings}
+    levels = [finding["visual_severity"]["level"] for finding in findings]
+    return (review.get("view_quality") != "clear" or bool(review.get("unresolved_damage_types"))
+            or not levels or labels != set(item["damage_types"])
+            or any(level not in ORDER for level in levels)
+            or max(levels, key=ORDER.get) != item["level"])
+
+
+def describe_bridge(number, item, *, reviewed=False):
     subject = f"Bridge {number}"
     if item["run_kind"] != "model":
         return f"{subject} has only a demonstration report."
@@ -19,6 +33,8 @@ def describe_bridge(number, item):
     if not features or not item["visible_evidence"]:
         return f"{subject} needs clearer evidence to identify damage."
     description = " and ".join([", ".join(features[:-1]), features[-1]]) if len(features) > 1 else features[0]
+    if reviewed:
+        return f"The reviewer reported {description} on {subject}."
     return f"The photo of {subject} suggests {description}."
 
 
@@ -48,10 +64,10 @@ def explain(result, reports):
     elif "conflicting" in result["reason"]:
         last = "An engineer needs to resolve conflicting guidance before ranking these bridges."
     elif any((item.get("target_review") or {}).get("view_quality", "clear") != "clear" for _, item in ordered):
-        last = "A clearer view is needed to compare how far the damage extends."
+        last = "A clearer view of the affected surfaces is needed to compare how far the damage spreads."
     elif any((item.get("target_review") or {}).get("unresolved_damage_types") for _, item in ordered):
         last = "An engineer must check the unresolved damage indications before ranking the bridges."
-    elif any(item["level"] == "Uncertain" for _, item in ordered):
+    elif any(item["level"] == "Uncertain" or incomplete_review(item) for _, item in ordered):
         last = "More evidence of damage spread or material changes is needed to compare severity."
     else:
         last = "Relevant engineering guidance is missing for at least one bridge."
@@ -108,6 +124,8 @@ def compare_inspections(first, second):
         result["reason"] = "An engineer must resolve conflicting retrieved guidance."
     elif any(item["level"] not in ORDER for item in (left, right)):
         result["reason"] = "At least one visual severity is uncertain. Review its image and limitations before assigning priority."
+    elif any(incomplete_review(item) for item in (left, right)):
+        result["reason"] = "The individual findings or visibility do not support the saved overall grade. Request engineer review."
     elif any(not item["citations"] for item in (left, right)):
         result["reason"] = "Relevant engineering evidence was unavailable for at least one inspection."
     elif left["level"] == right["level"]:
