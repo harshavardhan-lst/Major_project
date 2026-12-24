@@ -303,8 +303,19 @@ def enrich_target_vision(vision: VisionResult, review: TargetReview) -> tuple[Vi
 
 
 def confirm_overall_grade(severity: SeverityAssessment, review: TargetReview) -> SeverityAssessment:
+    # A grade for one clear detail cannot resolve an ambiguous whole-image survey.
+    if review.view_quality != "clear" or review.unresolved_damage_types:
+        if severity.level == "Uncertain":
+            return severity
+        return replace(severity, level="Uncertain", rules_fired=("incomplete_finding_assessment",),
+                       justification="Confirm visibility and resolve outstanding damage checks before grading.")
+    if severity.level == "Uncertain" and set(severity.rules_fired) & {
+        "uncertain_observation", "limited_extent_or_view", "incomplete_visual_coverage",
+        "view_quality_limited_or_unknown", "insufficient_view",
+    }:
+        return severity
     if any(finding.visual_attributes is not None for finding in review.findings):
-        if review.view_quality != "clear" or review.unresolved_damage_types or any(
+        if any(
             finding.visual_attributes is None or finding.visual_severity.level == "Uncertain" for finding in review.findings
         ):
             return replace(severity, level="Uncertain", rules_fired=("incomplete_attribute_assessment",),
@@ -316,11 +327,12 @@ def confirm_overall_grade(severity: SeverityAssessment, review: TargetReview) ->
                        rules_fired=("highest_supported_finding", *highest.visual_severity.rules_fired))
     if severity.level == "Uncertain":
         return severity
-    if review.unresolved_damage_types or any(finding.visual_severity.level == "Uncertain" for finding in review.findings):
+    if any(finding.visual_severity.level == "Uncertain" for finding in review.findings):
         return replace(severity, level="Uncertain",
                        justification="At least one finding or target damage prediction still requires review.",
                        rules_fired=("incomplete_finding_assessment",))
-    if not any(finding.visual_severity.level == severity.level for finding in review.findings):
+    if not review.findings or max((finding.visual_severity.level for finding in review.findings),
+                                  key=_GRADES.index) != severity.level:
         return replace(severity, level="Uncertain",
                        justification="The overall grade lacks a single finding with all of its required visual cues.",
                        rules_fired=("unattributed_rubric_cues",))
