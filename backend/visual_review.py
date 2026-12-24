@@ -4,6 +4,7 @@ from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
+from src.bridge_inspection.reporting.comparison import describe_bridge
 
 from src.bridge_inspection.vision.severity import Extent, VisualAttributes, assess_severity
 from .schemas import Report
@@ -37,7 +38,7 @@ def reviewed_snapshot(snapshot, review):
             or set(source.damage_types) != set(review.findings) or not set(review.findings) <= EFFECTS.keys()
             or source.response_status != "parsed" or not source.visible_evidence):
         raise ValueError("Only supported findings may be reviewed.")
-    grades, cues = [], []
+    grades, cues, missing = [], [], []
     for label, item in review.findings.items():
         effect = EFFECTS[label].get(item.effect, "uncertain" if item.effect == "uncertain" else None)
         if not effect:
@@ -47,15 +48,40 @@ def reviewed_snapshot(snapshot, review):
         attrs = VisualAttributes(item.extent, effect, item.location if item.location != "uncertain" else None, cue)
         observation = replace(source, damage_types=(label,), uncertainty_reason=None)
         grade = assess_severity(observation, attributes=attrs)
-        if not review.confirmed or item.extent == "uncertain" or effect == "uncertain":
-            grade = replace(grade, level="Uncertain", rules_fired=("review_incomplete",),
-                            justification="Confirm visibility, all findings, spread and material effects.")
+        gaps = [name for name, value in (("position", item.location), ("spread", item.extent),
+                                        ("material effect", effect)) if value == "uncertain"]
+        if gaps:
+            missing.append(f"{label.replace('_', ' ')} ({', '.join(gaps)})")
         grades.append(grade)
     # A missing grade takes precedence over even a pronounced individual finding.
     highest = max(grades, key=lambda x: ("Low", "Moderate", "High", "Uncertain").index(x.level))
-    text = "Engineer observations: " + "; ".join(cues)
+    if missing or not review.confirmed:
+        reason = ("Unresolved details for " + ", ".join(missing) + "." if missing else
+                  "The engineer has not confirmed the view and findings.")
+        highest = replace(highest, level="Uncertain", rules_fired=("review_incomplete",),
+                          justification=reason, supporting_visible_evidence=None)
+        text = "Unconfirmed entries: " + "; ".join(cues)
+    else:
+        text = "Engineer-confirmed observations: " + "; ".join(cues)
     observation = replace(source, visible_evidence=text, damage_location=None,
                           uncertainty_reason=highest.justification if highest.level == "Uncertain" else None)
     return snapshot | {"visual_severity": asdict(highest), "vision": snapshot["vision"] | {"observation": asdict(observation)},
-                       "target_review": None, "visual_extent": "Uncertain" if len(grades) > 1 else
+                       "target_review": None, "visual_extent": "Uncertain" if len(grades) > 1 or missing or not review.confirmed else
                        next(iter(review.findings.values())).extent.capitalize()}
+
+
+def review_result(comparison, snapshots):
+    """Keep the automated comparison intact and label the basis of each line."""
+    lines = []
+    incomplete = False
+    for index, snapshot in enumerate(snapshots):
+        if "review_incomplete" in snapshot["visual_severity"]["rules_fired"]:
+            incomplete = True
+            lines.append(f"Bridge {index + 1} still needs a complete, confirmed review.")
+        else:
+            lines.append(describe_bridge(index + 1, comparison["inspections"][index], reviewed=True))
+    if comparison["higher_review_priority"] == snapshots[1]["inspection_id"]:
+        lines.reverse()
+    lines.append("Both reviews must be complete before the bridges can be ranked."
+                 if incomplete else comparison["explanation"][2])
+    return comparison | {"basis": "engineer_review", "explanation": lines}
