@@ -436,6 +436,10 @@ details.content-panel[open] > summary { margin-bottom: 14px; }
 .assisted-review form, .assisted-result { margin-top: 16px; }
 .assisted-review fieldset, .assisted-review .review-form select { min-width: 0; width: 100%; }
 .assisted-review legend { padding: 0 6px; font-weight: 700; }
+.review-context { background: #f5f6f8; border-radius: 8px; padding: 12px; font-size: 14px; line-height: 1.5; color: #183b56; }
+.review-context [aria-live] { margin-top: 6px; font-weight: 600; }
+.assisted-review fieldset { align-content: start; }
+.assisted-review .confirm-observations:has(:disabled) { color: #526176; }
 .assisted-review .review-form + .review-form { border-top: 1px solid var(--border); padding-top: 14px; }
 .confirm-observations { display: flex; align-items: baseline; gap: 10px; font-size: 14px; line-height: 1.5; }
 .confirm-observations input { flex: none; accent-color: #183b56; }
