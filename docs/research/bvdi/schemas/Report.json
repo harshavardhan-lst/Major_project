@@ -1,0 +1,783 @@
+{
+  "$defs": {
+    "EngineeringReference": {
+      "properties": {
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "locator": {
+          "title": "Locator",
+          "type": "string"
+        },
+        "source_id": {
+          "default": "",
+          "title": "Source Id",
+          "type": "string"
+        },
+        "category": {
+          "default": "",
+          "title": "Category",
+          "type": "string"
+        },
+        "excerpt": {
+          "default": "",
+          "title": "Excerpt",
+          "type": "string"
+        },
+        "source_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Url"
+        },
+        "similarity_score": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Similarity Score"
+        },
+        "author": {
+          "default": "",
+          "title": "Author",
+          "type": "string"
+        },
+        "year": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Year"
+        },
+        "damage_types": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Damage Types",
+          "type": "array"
+        },
+        "provenance": {
+          "default": "authentic",
+          "title": "Provenance",
+          "type": "string"
+        },
+        "review_topic": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Review Topic"
+        },
+        "review_position": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Review Position"
+        }
+      },
+      "required": [
+        "title",
+        "source",
+        "locator"
+      ],
+      "title": "EngineeringReference",
+      "type": "object"
+    },
+    "EvidenceLink": {
+      "properties": {
+        "source_id": {
+          "title": "Source Id",
+          "type": "string"
+        },
+        "locator": {
+          "title": "Locator",
+          "type": "string"
+        },
+        "category": {
+          "title": "Category",
+          "type": "string"
+        },
+        "relationship": {
+          "title": "Relationship",
+          "type": "string"
+        },
+        "shared_damage_types": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Shared Damage Types",
+          "type": "array"
+        }
+      },
+      "required": [
+        "source_id",
+        "locator",
+        "category",
+        "relationship",
+        "shared_damage_types"
+      ],
+      "title": "EvidenceLink",
+      "type": "object"
+    },
+    "EvidenceReasoning": {
+      "properties": {
+        "status": {
+          "title": "Status",
+          "type": "string"
+        },
+        "explanation": {
+          "title": "Explanation",
+          "type": "string"
+        },
+        "links": {
+          "items": {
+            "$ref": "#/$defs/EvidenceLink"
+          },
+          "title": "Links",
+          "type": "array"
+        },
+        "cautions": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Cautions",
+          "type": "array"
+        }
+      },
+      "required": [
+        "status",
+        "explanation",
+        "links",
+        "cautions"
+      ],
+      "title": "EvidenceReasoning",
+      "type": "object"
+    },
+    "ImageMetadata": {
+      "properties": {
+        "filename": {
+          "title": "Filename",
+          "type": "string"
+        },
+        "oriented_dimensions": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "Oriented Dimensions",
+          "type": "array"
+        },
+        "processed_dimensions": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "Processed Dimensions",
+          "type": "array"
+        },
+        "color_mode": {
+          "title": "Color Mode",
+          "type": "string"
+        }
+      },
+      "required": [
+        "filename",
+        "oriented_dimensions",
+        "processed_dimensions",
+        "color_mode"
+      ],
+      "title": "ImageMetadata",
+      "type": "object"
+    },
+    "ModelInfo": {
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "revision": {
+          "title": "Revision",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "revision"
+      ],
+      "title": "ModelInfo",
+      "type": "object"
+    },
+    "ObservationAttempt": {
+      "properties": {
+        "prompt_variant": {
+          "title": "Prompt Variant",
+          "type": "string"
+        },
+        "raw_response": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Raw Response"
+        },
+        "status": {
+          "title": "Status",
+          "type": "string"
+        },
+        "validation_reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Validation Reason"
+        }
+      },
+      "required": [
+        "prompt_variant",
+        "raw_response",
+        "status",
+        "validation_reason"
+      ],
+      "title": "ObservationAttempt",
+      "type": "object"
+    },
+    "ScreenedFinding": {
+      "properties": {
+        "damage_type": {
+          "title": "Damage Type",
+          "type": "string"
+        },
+        "bridge_component": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Bridge Component"
+        },
+        "damage_location": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Damage Location"
+        },
+        "visual_extent": {
+          "title": "Visual Extent",
+          "type": "string"
+        },
+        "visible_span": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Visible Span"
+        },
+        "visual_severity": {
+          "$ref": "#/$defs/SeverityAssessment"
+        },
+        "visual_attributes": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/VisualAttributes"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "damage_type",
+        "bridge_component",
+        "damage_location",
+        "visual_extent",
+        "visible_span",
+        "visual_severity"
+      ],
+      "title": "ScreenedFinding",
+      "type": "object"
+    },
+    "SeverityAssessment": {
+      "properties": {
+        "level": {
+          "enum": [
+            "Low",
+            "Moderate",
+            "High",
+            "Uncertain"
+          ],
+          "title": "Level",
+          "type": "string"
+        },
+        "justification": {
+          "title": "Justification",
+          "type": "string"
+        },
+        "rules_fired": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Rules Fired",
+          "type": "array"
+        },
+        "rubric_version": {
+          "default": "provisional_visual_v1",
+          "title": "Rubric Version",
+          "type": "string"
+        },
+        "supporting_visible_evidence": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Supporting Visible Evidence"
+        }
+      },
+      "required": [
+        "level",
+        "justification",
+        "rules_fired"
+      ],
+      "title": "SeverityAssessment",
+      "type": "object"
+    },
+    "StructuredObservation": {
+      "properties": {
+        "bridge_component": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Bridge Component"
+        },
+        "damage_types": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Damage Types",
+          "type": "array"
+        },
+        "damage_location": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Damage Location"
+        },
+        "visible_evidence": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Visible Evidence"
+        },
+        "uncertainty_reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Uncertainty Reason"
+        },
+        "raw_model_response": {
+          "title": "Raw Model Response",
+          "type": "string"
+        },
+        "response_status": {
+          "title": "Response Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "bridge_component",
+        "damage_types",
+        "damage_location",
+        "visible_evidence",
+        "uncertainty_reason",
+        "raw_model_response",
+        "response_status"
+      ],
+      "title": "StructuredObservation",
+      "type": "object"
+    },
+    "TargetReview": {
+      "properties": {
+        "predictions": {
+          "additionalProperties": {
+            "enum": [
+              "yes",
+              "no",
+              "uncertain"
+            ],
+            "type": "string"
+          },
+          "title": "Predictions",
+          "type": "object"
+        },
+        "view_quality": {
+          "enum": [
+            "clear",
+            "limited",
+            "uncertain"
+          ],
+          "title": "View Quality",
+          "type": "string"
+        },
+        "findings": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ScreenedFinding"
+          },
+          "title": "Findings",
+          "type": "array"
+        },
+        "unresolved_damage_types": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Unresolved Damage Types",
+          "type": "array"
+        }
+      },
+      "required": [
+        "predictions",
+        "view_quality"
+      ],
+      "title": "TargetReview",
+      "type": "object"
+    },
+    "VisionResult": {
+      "properties": {
+        "observation": {
+          "$ref": "#/$defs/StructuredObservation"
+        },
+        "attempts": {
+          "items": {
+            "$ref": "#/$defs/ObservationAttempt"
+          },
+          "title": "Attempts",
+          "type": "array"
+        }
+      },
+      "required": [
+        "observation",
+        "attempts"
+      ],
+      "title": "VisionResult",
+      "type": "object"
+    },
+    "VisualAttributes": {
+      "properties": {
+        "extent": {
+          "default": "uncertain",
+          "enum": [
+            "localized",
+            "distributed",
+            "widespread",
+            "uncertain"
+          ],
+          "title": "Extent",
+          "type": "string"
+        },
+        "appearance": {
+          "default": "uncertain",
+          "enum": [
+            "superficial",
+            "pronounced",
+            "uncertain"
+          ],
+          "title": "Appearance",
+          "type": "string"
+        },
+        "location": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Location"
+        },
+        "evidence": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Evidence"
+        },
+        "incomplete_description": {
+          "default": false,
+          "title": "Incomplete Description",
+          "type": "boolean"
+        },
+        "physical_observations": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Physical Observations",
+          "type": "array"
+        }
+      },
+      "title": "VisualAttributes",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "schema_version": {
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "inspection_id": {
+      "format": "uuid",
+      "title": "Inspection Id",
+      "type": "string"
+    },
+    "inspected_at_utc": {
+      "title": "Inspected At Utc",
+      "type": "string"
+    },
+    "run_kind": {
+      "enum": [
+        "model",
+        "synthetic"
+      ],
+      "title": "Run Kind",
+      "type": "string"
+    },
+    "inference_mode": {
+      "enum": [
+        "synthetic",
+        "hosted_cuda",
+        "remote_gpu",
+        "remote_finetuned",
+        "local_cpu_validation"
+      ],
+      "title": "Inference Mode",
+      "type": "string"
+    },
+    "inference_provenance": {
+      "title": "Inference Provenance",
+      "type": "string"
+    },
+    "adapter_sha256": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Adapter Sha256"
+    },
+    "image_sha256": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Image Sha256"
+    },
+    "visual_extent": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Visual Extent"
+    },
+    "target_review": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/TargetReview"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "image": {
+      "$ref": "#/$defs/ImageMetadata"
+    },
+    "model": {
+      "$ref": "#/$defs/ModelInfo"
+    },
+    "vision": {
+      "$ref": "#/$defs/VisionResult"
+    },
+    "visual_severity": {
+      "$ref": "#/$defs/SeverityAssessment"
+    },
+    "limitations": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Limitations",
+      "type": "array"
+    },
+    "inspection_concerns": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Inspection Concerns",
+      "type": "array"
+    },
+    "suggested_inspection_follow_up": {
+      "title": "Suggested Inspection Follow Up",
+      "type": "string"
+    },
+    "reference_status": {
+      "title": "Reference Status",
+      "type": "string"
+    },
+    "retrieved_engineering_references": {
+      "items": {
+        "$ref": "#/$defs/EngineeringReference"
+      },
+      "title": "Retrieved Engineering References",
+      "type": "array"
+    },
+    "reasoning": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/EvidenceReasoning"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "human_inspector_review_required": {
+      "const": true,
+      "title": "Human Inspector Review Required",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "schema_version",
+    "inspection_id",
+    "inspected_at_utc",
+    "run_kind",
+    "inference_mode",
+    "inference_provenance",
+    "image",
+    "model",
+    "vision",
+    "visual_severity",
+    "limitations",
+    "inspection_concerns",
+    "suggested_inspection_follow_up",
+    "reference_status",
+    "retrieved_engineering_references",
+    "reasoning",
+    "human_inspector_review_required"
+  ],
+  "title": "Report",
+  "type": "object"
+}
