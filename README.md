@@ -566,7 +566,7 @@ Errors use `{"error":{"code":"invalid_image","message":"The uploaded file could 
 
 ### Storage, configuration and hosted inference
 
-Each SQLite row stores its inspection UUID, UTC timestamp, inference mode, immutable JSON and Markdown snapshots, review status, reviewer notes, and review update timestamp. The JSON snapshot includes the model, image metadata, observations, severity, references and reasoning. Review updates affect only the review columns. Uploaded image bytes are not retained in SQLite. Real uploads use a temporary file during analysis. Synthetic uploads are validated in memory and the generated fixture is temporary. SQLite, generated exports, the vector index and the embedding cache stay out of version control.
+Each SQLite row stores its inspection UUID, UTC timestamp, inference mode, immutable JSON and Markdown snapshots, review status, reviewer notes, and review update timestamp. Genuine inspections also save an owner-protected JPEG preview in a separate SQLite table, limited to 1280 pixels on the longest edge with metadata removed. History, comparison and detail pages use these previews. Original uploads remain temporary. Synthetic reports and older records without a matched photograph have no saved preview. Keep SQLite backups private because they contain inspection photos. SQLite, generated exports, the vector index and the embedding cache stay out of version control.
 
 | Environment variable | Default or use |
 | --- | --- |
