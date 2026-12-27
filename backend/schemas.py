@@ -180,6 +180,13 @@ class RemoteGpuStatus(BaseModel):
     busy: bool
 
 
+class LocalMemory(BaseModel):
+    commit_available_bytes: int | None = Field(default=None, ge=0)
+    available_bytes: int = Field(ge=0)
+    required_bytes: int = Field(gt=0)
+    can_start: bool
+
+
 class SystemInfo(BaseModel):
     inference_mode: InferenceMode
     inference_status: ServiceState
@@ -190,6 +197,7 @@ class SystemInfo(BaseModel):
     readiness: Readiness
     inspection_timeout_seconds: float
     remote_gpu: RemoteGpuStatus | None = None
+    local_memory: LocalMemory | None = None
 
 
 class Health(BaseModel):
