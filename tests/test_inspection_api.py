@@ -10,7 +10,8 @@ from PIL import Image
 
 from backend.config import Settings
 from src.bridge_inspection.vision.inspection import VisionBackendError
-from api_fixtures import authenticated_client
+from api_fixtures import authenticated_client, seed, sign_in
+from backend.service import make_preview
 
 
 def synthetic_png(width=80, height=40):
@@ -35,6 +36,39 @@ class InspectionApiTests(unittest.TestCase):
 
     def post(self, client, data=None, name="synthetic-test-upload.png", headers=None):
         return client.post("/api/inspections", files={"file": (name, data if data is not None else synthetic_png())}, headers=headers)
+
+    def test_preview_resizes_orients_and_removes_metadata(self):
+        original = BytesIO()
+        exif = Image.Exif()
+        exif[274] = 6
+        exif[270] = "Private caption"
+        with Image.new("RGB", (1600, 800)) as photo:
+            photo.save(original, "JPEG", exif=exif)
+        with Image.open(BytesIO(make_preview(original.getvalue()))) as result:
+            self.assertEqual(result.size, (640, 1280))
+            self.assertFalse(result.getexif())
+
+    def test_preview_is_persistent_and_owner_only(self):
+        with self.client() as client:
+            service = client.app.state.service
+            # Exercise atomic storage using the test fixture, without loading a model.
+            save = service.store.save
+            jpeg = make_preview(synthetic_png())
+            with patch.object(service.store, "save", side_effect=lambda report, request:
+                              save(report, request, preview=jpeg)):
+                result = self.post(client).json()
+            url = "/api/inspections/" + result["report"]["inspection_id"] + "/preview"
+            self.assertEqual(client.get(url).content, jpeg)
+            seed(client.app.state.auth, "another@example.test")
+            sign_in(client, "another@example.test")
+            self.assertEqual(client.get(url).status_code, 404)
+        with self.client(authenticated=False) as client:
+            self.assertEqual(client.get(url).status_code, 401)
+            sign_in(client)
+            image = client.get(url)
+            self.assertEqual(image.content, jpeg)
+            self.assertEqual(image.headers["content-type"], "image/jpeg")
+            self.assertEqual(image.headers["cache-control"], "no-store")
 
     def test_health_openapi_and_missing_knowledge(self):
         with self.client() as client:
