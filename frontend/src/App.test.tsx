@@ -115,7 +115,35 @@ describe('inspection workspace', () => {
     expect(screen.queryByText('Synthetic demonstration mode')).toBeNull()
   })
 
-  it('keeps the two local uploads separate and retries with the original request keys', async () => {
+  it('shows insufficient physical memory and rechecks without discarding selections', async () => {
+    const local = { ...systemInfo, synthetic: false, inference_mode: 'local_cpu_validation' as const }
+    vi.mocked(api.system).mockResolvedValueOnce({ ...local, local_memory: {
+      available_bytes: 2 * 2 ** 30, required_bytes: 3.25 * 2 ** 30, can_start: false,
+    } }).mockResolvedValue({ ...local, local_memory: {
+      available_bytes: 4 * 2 ** 30, required_bytes: 3.25 * 2 ** 30, can_start: true,
+    } })
+    vi.spyOn(upload, 'inspectFile').mockResolvedValue([640, 360])
+    vi.stubGlobal('URL', Object.assign(class extends URL {}, { createObjectURL: () => 'blob:pair', revokeObjectURL: vi.fn() }))
+    let key = 0
+    vi.stubGlobal('crypto', { randomUUID: () => String(++key), subtle: { digest: (_: string, data: ArrayBuffer) => data } })
+    const photo = (value: number) => Object.assign(new File(['test'], 'photo.jpg'), {
+      arrayBuffer: async () => new Uint8Array([value]).buffer,
+    })
+    open('/inspections/new')
+    await screen.findByText(/Free more RAM before analyzing/)
+    fireEvent.change(screen.getByLabelText('Choose image A'), { target: { files: [photo(1)] } })
+    fireEvent.change(screen.getByLabelText('Choose image B'), { target: { files: [photo(2)] } })
+    await screen.findByAltText('Preview of image A')
+    await screen.findByAltText('Preview of image B')
+    const submit = screen.getByRole('button', { name: 'Analyze both images' }) as HTMLButtonElement
+    expect(submit.disabled).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Recheck RAM' }))
+    await waitFor(() => expect(submit.disabled).toBe(false))
+    expect(screen.getByAltText('Preview of image A')).toBeTruthy()
+    expect(screen.getByAltText('Preview of image B')).toBeTruthy()
+  })
+
+  it('keeps completed local uploads and retries only the unfinished request with its original key', async () => {
     vi.mocked(api.system).mockResolvedValue({ ...systemInfo, synthetic: false, inference_mode: 'local_cpu_validation' })
     vi.spyOn(upload, 'inspectFile').mockResolvedValue([640, 360])
     vi.stubGlobal('URL', Object.assign(class extends URL {}, { createObjectURL: () => 'blob:pair', revokeObjectURL: vi.fn() }))
@@ -127,9 +155,16 @@ describe('inspection workspace', () => {
     const saved = (id: string): Inspection => ({
       ...fixture, report: { ...fixture.report, inspection_id: id, inference_mode: 'local_cpu_validation', run_kind: 'model' },
     })
-    const create = vi.spyOn(api, 'create').mockResolvedValueOnce(saved(fixtureId))
+    const create = vi.spyOn(api, 'create').mockImplementationOnce(async () => {
+      vi.mocked(api.system).mockResolvedValueOnce({
+        ...systemInfo, synthetic: false, inference_mode: 'local_cpu_validation',
+        local_memory: { available_bytes: 4 * 2 ** 30, commit_available_bytes: 2 * 2 ** 30,
+          required_bytes: 3.25 * 2 ** 30, can_start: false },
+      })
+      return saved(fixtureId)
+    })
       .mockRejectedValueOnce(new Error('Memory guard stopped B'))
-      .mockResolvedValueOnce(saved(fixtureId)).mockResolvedValueOnce(saved(otherId))
+      .mockResolvedValueOnce(saved(otherId))
     const compare = vi.spyOn(api, 'compare').mockRejectedValue(new Error('Comparison unavailable'))
     open('/inspections/new')
     const first = await screen.findByLabelText('Choose image A')
@@ -142,14 +177,21 @@ describe('inspection workspace', () => {
     fireEvent.change(second, { target: { files: [photo(2)] } })
     await waitFor(() => expect(submit.disabled).toBe(false))
     fireEvent.click(submit)
+    await screen.findByText(/Windows commit headroom is too low/)
+    expect(create).toHaveBeenCalledTimes(1)
+    expect(submit.disabled).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Recheck RAM' }))
+    await waitFor(() => expect(submit.disabled).toBe(false))
+    fireEvent.click(submit)
     await screen.findByText('Memory guard stopped B')
     expect(compare).not.toHaveBeenCalled()
-    fireEvent.click(submit)
+    expect(screen.getByText('1 of 2 inspections saved.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Retry unfinished image' }))
     await screen.findByText('Comparison unavailable')
     expect(compare).toHaveBeenCalledWith(fixtureId, otherId, expect.any(AbortSignal))
     const keys = create.mock.calls.map(call => call[2])
     expect(keys[0]).not.toBe(keys[1])
-    expect(keys.slice(2)).toEqual(keys.slice(0, 2))
+    expect(keys).toEqual([keys[0], keys[1], keys[1]])
   })
 
   it('compares distinct saved reports and discloses synthetic findings', async () => {
