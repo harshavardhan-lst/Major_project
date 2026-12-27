@@ -4,7 +4,7 @@ from dataclasses import replace
 from types import SimpleNamespace
 
 from experiments.cloud.phase12a.model_io import prepared_image_with_dimensions
-from experiments.phase14b.cpu_smoke import PINS, ROOT, verified
+from experiments.phase14b.cpu_smoke import PINS, ROOT, START_BYTES, verified
 from experiments.phase14c.artifacts import ADAPTER_SHA256, hash_file
 from experiments.phase14d.evidence import (
     APPEARANCE, EXTENT, TEXT, attr_attempt, encoded_image, enum, object_schema, strict_object,
@@ -45,6 +45,25 @@ def focused_attributes(label, raw, prompt):
     return attr_attempt(label, lines, reason)
 
 
+def screening_notes(row):
+    """Explain withheld positives after all gates. Never change a decision."""
+    notes = {}
+    trace = row["checks"].get("physical_clarification", {})
+    for label, item in row["evidence_fusion"].items():
+        if item["detector"] != "yes" or item["decision"] == "yes":
+            continue
+        full = item["full_image"]["status"].replace("_", " ")
+        local = item["clarification"]["status"].replace("_", " ")
+        if local == "crop uncertainty" and not trace.get("crop_box"):
+            local = "uncertain on the full image"
+        if row.get("survey_error"):
+            full = "invalid survey response"
+        if label in trace.get("classes", ()) and not trace.get("schema_valid"):
+            local = "invalid clarification response"
+        notes[label] = f"{item['reason']} Full image: {full}. Clarification: {local}."
+    return notes
+
+
 class InspectionJob(EchoGuardJob):
     def request(self, server, row, photo, stage, prompt, limit, **options):
         if stage == "physical_clarification":
@@ -52,7 +71,12 @@ class InspectionJob(EchoGuardJob):
             prompt = ("Examine this view. For each field describe the actual material, shape "
                       "and contact with the surrounding surface in your own words. "
                       "Select uncertain or outside_view and use null for absent detail.")
-        return super().request(server, row, photo, stage, prompt, limit, **options)
+        reply = super().request(server, row, photo, stage, prompt, limit, **options)
+        if getattr(self, "diagnostics", None) is not None:
+            self.diagnostics.setdefault("completed_calls", []).append({
+                "stage": stage, "seconds": reply["seconds"], "timings": reply.get("timings"),
+            })
+        return reply
 
     def observe(self, path, image):
         row = {"image": path.name, "requests": [], "checks": {}}
@@ -63,6 +87,16 @@ class InspectionJob(EchoGuardJob):
 
     def evidence(self, server, row, image, attempts):
         vision = super().evidence(server, row, image, attempts)
+        self.screening_notes = screening_notes(row)
+        if getattr(self, "diagnostics", None) is not None:
+            # Private QA only. Keep the actual prompts, responses and post-echo decisions.
+            self.diagnostics["screening"] = {k: row[k] for k in (
+                "survey", "survey_error", "predictions", "checks", "evidence_fusion"
+            ) if k in row}
+            self.diagnostics["screening"]["requests"] = [
+                {key: call[key] for key in ("stage", "prompt", "raw", "adapter_on", "finish_reason")}
+                for call in row["requests"]
+            ]
         validated = list(vision.attempts)
         for request in row["requests"]:
             stage = request["stage"]
@@ -83,6 +117,33 @@ class InspectionJob(EchoGuardJob):
         return replace(vision, attempts=tuple(validated))
 
 
+def commit_headroom():
+    """Cheap Windows system commit snapshot without starting a paging sampler."""
+    import ctypes
+    import sys
+    if sys.platform != "win32":
+        return None
+
+    class PerformanceInfo(ctypes.Structure):
+        _fields_ = [("size", ctypes.c_ulong), ("total", ctypes.c_size_t),
+                    ("limit", ctypes.c_size_t), ("other", ctypes.c_size_t * 7),
+                    ("page_size", ctypes.c_size_t), ("counts", ctypes.c_ulong * 3)]
+
+    info = PerformanceInfo()
+    if ctypes.windll.psapi.GetPerformanceInfo(ctypes.byref(info), ctypes.sizeof(info)):
+        return max(0, info.limit - info.total) * info.page_size
+    return None
+
+
+def memory_advisory():
+    """Snapshot only. The worker still enforces every launch and runtime check."""
+    import psutil
+    available = psutil.virtual_memory().available
+    headroom = commit_headroom()
+    return {"available_bytes": available, "required_bytes": START_BYTES, "commit_available_bytes": headroom,
+            "can_start": available >= START_BYTES and (headroom is None or headroom >= START_BYTES)}
+
+
 class LocalCPU:
     run_kind = "model"
     inference_mode = "local_cpu_validation"
@@ -91,6 +152,7 @@ class LocalCPU:
 
     def __init__(self, timeout):
         self.timeout = timeout
+        self.diagnostics = None
 
     def warmup(self):
         for key in ("windows", "language", "vision"):
@@ -104,12 +166,23 @@ class LocalCPU:
         options = SimpleNamespace(strategy="switchable", cold_detector=False, compact_cpu=True,
                                   job_timeout=self.timeout, request_timeout=min(45, self.timeout))
         job = InspectionJob(path.parent, options)
+        job.diagnostics = self.diagnostics
         pipeline = InspectionPipeline(
             self, retriever=retriever, severity_assessor=assess_target_severity,
             observer=lambda _, image: job.observe(path, image),
             image_loader=lambda photo: prepared_image_with_dimensions(photo, job.config),
         )
-        report = pipeline.inspect(path)
+        try:
+            report = pipeline.inspect(path)
+        except MemoryError as exc:
+            if self.diagnostics is not None:
+                self.diagnostics["stop"] = str(exc)
+            raise
+        finally:
+            if self.diagnostics is not None:
+                self.diagnostics["workers"] = job.data["workers"]
+        if report.target_review and getattr(job, "screening_notes", None):
+            report = replace(report, target_review=replace(report.target_review, screening_notes=job.screening_notes))
         severity = report.visual_severity
         if "identity:" in (report.vision.observation.uncertainty_reason or "") and severity.level != "Uncertain":
             severity = replace(severity, level="Uncertain", rules_fired=("unresolved_identity",),
