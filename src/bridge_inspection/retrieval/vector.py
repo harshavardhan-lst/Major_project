@@ -1,5 +1,6 @@
 """CPU embeddings and a versioned, local FAISS cosine index."""
 
+from dataclasses import dataclass
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -138,8 +139,31 @@ def build_index(
     return metadata
 
 
-def open_index(root: Path, *, provenance: str = "authentic") -> VectorIndex:
-    import faiss
+@dataclass
+class TagCatalog:
+    records: list[KnowledgeRecord]
+    metadata: dict
+
+
+def _isolated_shape(binary: bytes):
+    """Validate the exact checked bytes, releasing FAISS before CPU model startup."""
+    import subprocess
+    import sys
+
+    script = """
+import sys, faiss, numpy as np
+index = faiss.deserialize_index(np.frombuffer(sys.stdin.buffer.read(), dtype=np.uint8).copy())
+print(index.ntotal, index.d)
+"""
+    result = subprocess.run(
+        [sys.executable, "-I", "-c", script], input=binary, capture_output=True,
+        timeout=30, check=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    )
+    count, dimension = result.stdout.split()
+    return int(count), int(dimension)
+
+
+def open_index(root: Path, *, provenance: str = "authentic", tags_only=False) -> VectorIndex | TagCatalog:
 
     metadata = json.loads((root / "current.json").read_text(encoding="utf-8"))
     if metadata["version"] != 1 or metadata["provenance"] != provenance:
@@ -153,7 +177,14 @@ def open_index(root: Path, *, provenance: str = "authentic") -> VectorIndex:
     records = [KnowledgeRecord(**(item | {"damage_types": tuple(item["damage_types"])})) for item in json.loads(catalog)]
     if any(record.provenance != provenance or record.verification_status != "verified" for record in records):
         raise ValueError("Knowledge metadata does not match declared provenance.")
-    index = faiss.deserialize_index(np.frombuffer(binary, dtype=np.uint8).copy())
-    if (index.ntotal, index.d) != (len(records), metadata["dimension"]) or len(records) != metadata["record_count"]:
+    if tags_only:
+        shape = _isolated_shape(binary)
+    else:
+        import faiss
+        index = faiss.deserialize_index(np.frombuffer(binary, dtype=np.uint8).copy())
+        shape = (index.ntotal, index.d)
+    if shape != (len(records), metadata["dimension"]) or len(records) != metadata["record_count"]:
         raise ValueError("Knowledge metadata does not match the vector index.")
+    if tags_only:
+        return TagCatalog(records, metadata)
     return VectorIndex(index, records, metadata)
