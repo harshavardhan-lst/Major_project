@@ -2,7 +2,7 @@
 
 from .knowledge import DAMAGE_TYPES
 from .references import EngineeringReference, RetrievalResult
-from .vector import Embedder, VectorIndex
+from .vector import Embedder, TagCatalog, VectorIndex
 from ..vision.severity import SeverityAssessment
 from ..vision.structured import StructuredObservation
 
@@ -22,9 +22,8 @@ def build_query(observation: StructuredObservation, severity: SeverityAssessment
 
 
 class FaissKnowledgeRetriever:
-    tag_only = False
-
-    def __init__(self, index: VectorIndex | None, embedder: Embedder, *, top_k: int = 3, min_score: float = 0.35):
+    def __init__(self, index: VectorIndex | TagCatalog | None, embedder: Embedder, *, top_k: int = 3, min_score: float = 0.35):
+        self.tag_only = isinstance(index, TagCatalog)
         if not 1 <= top_k <= 50 or not 0 <= min_score <= 1:
             raise ValueError("Use top-k 1–50 and a similarity threshold from 0 to 1.")
         self.index, self.embedder, self.top_k, self.min_score = index, embedder, top_k, min_score
