@@ -156,11 +156,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         else:
             from src.bridge_inspection.vision.remote_contract import QWEN_SPEC as spec
         remote = current.remote_status
+        local_memory = None
+        if config.inference_mode == "local_cpu_validation":
+            from .local_cpu import memory_advisory
+            local_memory = memory_advisory()
         return {
             "inference_mode": config.inference_mode, "inference_status": current.active_inference_status,
             "synthetic": config.inference_mode == "synthetic",
             "model": {"name": spec.repo_id, "revision": spec.revision}, "knowledge": current.knowledge,
             "readiness": current.readiness, "inspection_timeout_seconds": config.inspection_timeout_seconds,
+            "local_memory": local_memory,
             "remote_gpu": RemoteGpuStatus.model_validate(remote, from_attributes=True) if remote else None,
             "upload_limits": {
                 "max_bytes": config.upload_max_bytes, "max_edge": config.max_image_edge,
@@ -243,6 +248,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @router.get("/inspections/{inspection_id}", response_model=Inspection)
     def inspection(inspection_id: UUID, current: Annotated[InspectionService, Depends(service)], user: Engineer):
         return inspection_from(get_saved(current, inspection_id, user.id))
+
+    @router.get("/inspections/{inspection_id}/preview", response_class=Response,
+                responses={200: {"content": {"image/jpeg": {}}}})
+    def preview(inspection_id: UUID, current: Annotated[InspectionService, Depends(service)], user: Engineer):
+        jpeg = current.store.preview(str(inspection_id), user.id)
+        if jpeg is None:
+            raise ApiError(404, "inspection_not_found", "Inspection preview unavailable.")
+        return Response(jpeg, media_type="image/jpeg", headers={"Cross-Origin-Resource-Policy": "same-origin"})
 
     def download_limit(request: Request, user: Engineer):
         request.app.state.auth.limit("download", user.id, config.download_limit, request.state.request_id, user.id)
