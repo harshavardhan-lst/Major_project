@@ -75,6 +75,7 @@ class TargetReview:
     view_quality: ViewQuality
     findings: tuple[ScreenedFinding, ...] = ()
     unresolved_damage_types: tuple[str, ...] = ()
+    screening_notes: dict[str, str] | None = None
 
 
 def target_review(vision: VisionResult) -> TargetReview | None:
