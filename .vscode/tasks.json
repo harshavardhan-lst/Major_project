@@ -1,0 +1,26 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "BridgeInspect: Test and build",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "args": ["-m", "experiments.portal_qa", "build"],
+      "problemMatcher": []
+    },
+    {
+      "label": "BridgeInspect: Auth and browser QA",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "args": ["-m", "experiments.portal_qa", "auth"],
+      "problemMatcher": []
+    },
+    {
+      "label": "BridgeInspect: Optional guarded development pair (real CPU)",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "args": ["-m", "experiments.portal_qa", "pair"],
+      "problemMatcher": []
+    }
+  ]
+}
