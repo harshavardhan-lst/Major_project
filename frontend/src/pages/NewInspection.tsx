@@ -170,7 +170,7 @@ export default function NewInspection() {
           <SectionHeading title="Image requirements" />
           <div className="guidance-row"><Camera size={19} /><p>Use a clear, well-lit view of a single bridge component.</p></div>
           <div className="guidance-row"><Info size={19} /><p>Maximum edge {limits.max_edge.toLocaleString()} px and {limits.max_pixels.toLocaleString()} total pixels.</p></div>
-          <div className="guidance-row"><ShieldCheck size={19} /><p>The backend retains the report and metadata. Uploaded image bytes are temporary.</p></div>
+          <div className="guidance-row"><ShieldCheck size={19} /><p>Model reports include a resized photo in your history. Original uploads are temporary.</p></div>
         </section>
       </aside>
     </div>
