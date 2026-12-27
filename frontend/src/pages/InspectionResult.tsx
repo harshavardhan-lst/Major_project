@@ -1,4 +1,6 @@
-import { ArrowLeft, FlaskConical, ImageOff, Info, Printer, ShieldCheck } from 'lucide-react'
+import { CandidateReview } from '../components/CandidateReview'
+import { ArrowLeft, FlaskConical, Info, Printer, ShieldCheck } from 'lucide-react'
+import SavedPreview from '../components/SavedPreview'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import InspectionDetails from '../components/InspectionDetails'
@@ -106,15 +108,15 @@ function ReportView({ id, data }: { id: string; data: Inspection }) {
             <Field label="Key findings">{previewText(finding)}</Field>
             <Field label="Suggested inspection follow-up">{report.suggested_inspection_follow_up}</Field>
           </dl>
+          <CandidateReview review={report.target_review} screened={observation.damage_types} />
           {report.target_review && <p className="muted-note">Positive damage checks are model predictions and may lack supporting evidence.</p>}
           {observation.response_status === 'fallback' && <p className="muted-note">Validation fell back to an uncertain observation.</p>}
           {observation.uncertainty_reason && <p className="muted-note"><strong>Uncertainty</strong> · {previewText(observation.uncertainty_reason)}</p>}
           <p className="summary-safety">Visual severity describes the photographed area. Assess structural safety and maintenance priority through engineering review.</p>
           <p className="muted-note">Inspection ID <code>{report.inspection_id}</code></p>
         </div>
-        {preview?.id === id ? <UploadedPreview key={id} file={preview.file} synthetic={synthetic} /> : <div className="image-unavailable">
-          <ImageOff size={23} aria-hidden="true" /><strong>Image preview unavailable</strong><p>Saved reports retain image metadata.</p>
-        </div>}
+        {preview?.id === id ? <UploadedPreview key={id} file={preview.file} synthetic={synthetic} /> :
+          <SavedPreview id={id} synthetic={synthetic} />}
       </div>
     </section>
     <InspectionDetails report={report} />
