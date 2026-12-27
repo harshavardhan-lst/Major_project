@@ -36,6 +36,13 @@ export interface KnowledgeStatus {
   categories: string[]
   embedding_dimensions: number | null
 }
+export interface LocalMemory {
+  commit_available_bytes?: number | null
+  available_bytes: number
+  required_bytes: number
+  can_start: boolean
+}
+
 export interface SystemInfo {
   inference_mode: InferenceMode
   inference_status: InferenceStatus
@@ -45,6 +52,7 @@ export interface SystemInfo {
   upload_limits: UploadLimits
   readiness: Readiness
   inspection_timeout_seconds: number
+  local_memory?: LocalMemory | null
   remote_gpu?: {
     connectivity: 'unknown' | 'connected' | 'unreachable'
     model: InferenceStatus
@@ -125,6 +133,7 @@ export interface TargetReview {
   predictions: Record<string, 'yes' | 'no' | 'uncertain'>
   view_quality: 'clear' | 'limited' | 'uncertain'
   unresolved_damage_types?: string[]
+  screening_notes?: Record<string, string> | null
   findings?: {
     damage_type: string
     bridge_component: string | null
