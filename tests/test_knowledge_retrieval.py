@@ -39,6 +39,27 @@ def fixture(**fields):
 
 
 class KnowledgeTests(unittest.TestCase):
+    def test_tag_catalog_preserves_checks_and_does_not_keep_a_vector_index(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            embedder = SyntheticFixtureEmbedder()
+            source = KnowledgeRecord(**fixture(text="Synthetic spalling example."))
+            build_index(root, [source], embedder, provenance="synthetic")
+            catalog = open_index(root, provenance="synthetic", tags_only=True)
+            self.assertFalse(hasattr(catalog, "index"))
+            self.assertTrue(FaissKnowledgeRetriever(catalog, embedder).tag_only)
+            self.assertEqual(catalog.records, open_index(root, provenance="synthetic").records)
+            with self.assertRaisesRegex(ValueError, "provenance"):
+                open_index(root, tags_only=True)
+            pointer = root / "current.json"
+            meta = json.loads(pointer.read_bytes())
+            pointer.write_text(json.dumps(meta | {"dimension": meta["dimension"]+1}), encoding="utf8")
+            with self.assertRaisesRegex(ValueError, "vector index"):
+                open_index(root, provenance="synthetic", tags_only=True)
+            (root / meta["generation"] / "index.faiss").write_bytes(b"invalid")
+            with self.assertRaisesRegex(ValueError, "checksum"):
+                open_index(root, provenance="synthetic", tags_only=True)
+
     def test_catalog_requires_provenance_and_valid_metadata(self):
         genuine = load_catalog(DEFAULT_CATALOG)
         self.assertEqual({item.category for item in genuine}, {"guideline", "general_knowledge", "historical_case"})
