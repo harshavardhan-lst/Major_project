@@ -8,6 +8,8 @@ import type { ComparisonFinding, InspectionSummary } from '../types/api'
 import { displayDate, labelText, safeSourceUrl, shortId } from '../utils/display'
 import { UploadedPreview } from './InspectionResult'
 import { VisualReview, priorityTitle } from '../components/VisualReview'
+import { CandidateReview } from '../components/CandidateReview'
+import SavedPreview from '../components/SavedPreview'
 
 const PAGE_SIZE = 25
 const optionLabel = (row: InspectionSummary) => `${row.image_filename} · ${displayDate(row.inspected_at_utc)} · ${shortId(row.inspection_id)}${row.run_kind === 'synthetic' ? ' · Synthetic' : ''}`
@@ -18,7 +20,9 @@ function Findings({ finding, side }: { finding: ComparisonFinding; side: 'A' | '
     <SectionHeading title={`Inspection ${side}`} action={<ProvenanceBadge kind={finding.run_kind} />}>
       <Link to={`/inspections/${finding.inspection_id}`}>{finding.image_filename ?? shortId(finding.inspection_id)}</Link>
     </SectionHeading>
-    {preview?.id === finding.inspection_id && <UploadedPreview file={preview.file} synthetic={finding.run_kind === 'synthetic'} />}
+    {preview?.id === finding.inspection_id ? <UploadedPreview file={preview.file} synthetic={finding.run_kind === 'synthetic'} /> :
+      finding.run_kind === 'model' && <SavedPreview id={finding.inspection_id} synthetic={false} />}
+    <CandidateReview review={finding.target_review} screened={finding.damage_types} />
     <dl className="comparison-fields">
       <ReportField label={finding.target_review ? 'Screened damage findings' : 'Damage types'}>{finding.damage_types.map(labelText).join(', ')}</ReportField>
       {finding.target_review && <>
