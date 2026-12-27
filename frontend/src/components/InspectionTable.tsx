@@ -1,4 +1,5 @@
-import { ArrowUpRight, FileText } from 'lucide-react'
+import { ArrowUpRight } from 'lucide-react'
+import SavedPreview from './SavedPreview'
 import { Link } from 'react-router-dom'
 import type { InspectionSummary } from '../types/api'
 import { displayDate, labelText, modeLabels, shortId } from '../utils/display'
@@ -11,7 +12,7 @@ export default function InspectionTable({ records, downloads = false }: { record
       <caption className="sr-only">Inspection records</caption>
       <thead><tr><th scope="col">Inspection</th><th scope="col">Damage</th><th scope="col">Visual severity</th><th scope="col">Inference</th><th scope="col">Review</th><th scope="col">Actions</th></tr></thead>
       <tbody>{records.map((row) => <tr key={row.inspection_id}>
-        <td><div className="record-cell"><span className="record-icon"><FileText size={17} /></span><div>
+        <td><div className="record-cell"><SavedPreview id={row.inspection_id} synthetic={row.run_kind === 'synthetic'} thumbnail /><div>
           <Link className="record-link" to={`/inspections/${row.inspection_id}`} title={row.inspection_id}>{shortId(row.inspection_id)}</Link>
           <small>{displayDate(row.inspected_at_utc)}</small>
         </div></div></td>
