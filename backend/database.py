@@ -122,6 +122,11 @@ class InspectionStore:
                 connection.executescript("BEGIN IMMEDIATE;\n" + base + auth + GOOGLE_SCHEMA)
                 if version < 2 and connection.execute("PRAGMA foreign_key_check").fetchone():
                     raise sqlite3.IntegrityError("Migration foreign key validation failed.")
+            connection.execute(
+                "CREATE TABLE IF NOT EXISTS inspection_previews ("
+                "inspection_id TEXT PRIMARY KEY REFERENCES inspections(inspection_id) ON DELETE CASCADE,"
+                "jpeg BLOB NOT NULL)"
+            )
 
     def _connection(self):
         return database_connection(self.path)
@@ -166,7 +171,7 @@ class InspectionStore:
         ).fetchone():
             raise InactiveEngineer()
 
-    def save(self, report: InspectionReport, request: InspectionRequest) -> tuple[dict, bool]:
+    def save(self, report: InspectionReport, request: InspectionRequest, *, preview: bytes | None = None) -> tuple[dict, bool]:
         with measure("report_rendering"):
             data, markdown = render_json(report), render_markdown(report)
         with measure("database_persistence"), self._connection() as connection:
@@ -180,6 +185,9 @@ class InspectionStore:
                 " VALUES (?, ?, ?, ?, ?, ?)",
                 (report.inspection_id, report.inspected_at_utc, report.inference_mode, data, markdown, request.owner_id),
             )
+            if preview is not None:
+                connection.execute("INSERT INTO inspection_previews(inspection_id, jpeg) VALUES (?, ?)",
+                                   (report.inspection_id, preview))
             if request.key is not None:
                 connection.execute(
                     "INSERT INTO owned_inspection_requests VALUES (?, ?, ?, ?)"
@@ -193,6 +201,14 @@ class InspectionStore:
             return connection.execute(
                 "SELECT * FROM inspections WHERE inspection_id = ? AND owner_id = ?", (inspection_id, owner_id),
             ).fetchone()
+
+    def preview(self, inspection_id: str, owner_id: str) -> bytes | None:
+        with self._connection() as connection:
+            row = connection.execute(
+                "SELECT p.jpeg FROM inspection_previews p JOIN inspections i USING(inspection_id)"
+                " WHERE i.inspection_id = ? AND i.owner_id = ?", (inspection_id, owner_id),
+            ).fetchone()
+        return row[0] if row else None
 
     def probe(self):
         with self._connection() as connection:
