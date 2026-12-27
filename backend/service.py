@@ -12,7 +12,7 @@ from threading import Lock
 from time import perf_counter
 import warnings
 
-from PIL import Image
+from PIL import Image, ImageOps
 
 from src.bridge_inspection.pipeline import InspectionPipeline
 from src.bridge_inspection.retrieval.references import RetrievalResult
@@ -29,6 +29,15 @@ from .telemetry import Telemetry, rounded
 
 IMAGE_EXTENSIONS = {".jpg": "JPEG", ".jpeg": "JPEG", ".png": "PNG"}
 IMAGE_VALIDATION_LOCK = Lock()
+
+
+def local_failure_message(exc):
+    if not isinstance(exc, MemoryError):
+        return "Local analysis stopped. Check the model files and available memory before retrying."
+    if "hard-page I/O" in str(exc) or "quiet samples" in str(exc):
+        return ("Windows paging stayed high. Analysis stopped to protect memory. "
+                "Let other workloads finish, then retry the same photos.")
+    return "Memory protection stopped local analysis. Close unused applications and retry."
 
 
 class ApiError(Exception):
@@ -63,6 +72,16 @@ def validate_upload(settings: Settings, filename: str, data: bytes) -> tuple[str
     except (OSError, ValueError, SyntaxError) as exc:
         raise ApiError(422, "invalid_image", "The uploaded file could not be decoded as an image.") from exc
     return safe_stem + suffix, suffix
+
+
+def make_preview(data: bytes) -> bytes:
+    """Re-encode validated pixels without retaining EXIF, GPS or original upload bytes."""
+    with Image.open(BytesIO(data)) as image, BytesIO() as output:
+        image.thumbnail((1280, 1280), Image.Resampling.LANCZOS)
+        with ImageOps.exif_transpose(image) as upright, upright.convert("RGB") as rgb:
+            rgb.info.clear()
+            rgb.save(output, "JPEG", quality=90)
+        return output.getvalue()
 
 
 class InspectionService:
@@ -113,7 +132,10 @@ class InspectionService:
         started = perf_counter()
         failure = None
         try:
-            index = open_index(self.settings.knowledge_index)
+            if self.settings.inference_mode == "local_cpu_validation":
+                index = open_index(self.settings.knowledge_index, tags_only=True)
+            else:
+                index = open_index(self.settings.knowledge_index)
             if index.metadata["embedding_model"] != embedder.identity:
                 raise ValueError("Mismatched embedding identity.")
             knowledge = KnowledgeStatus(
@@ -323,10 +345,7 @@ class InspectionService:
                 except (MemoryError, TimeoutError, OSError, RuntimeError, ValueError) as exc:
                     self.inference_status = "degraded"
                     self.telemetry.emit("local_cpu_failed", level=logging.WARNING, error=type(exc).__name__)
-                    message = ("Memory protection stopped local analysis. Close unused applications and retry."
-                               if isinstance(exc, MemoryError) else
-                               "Local analysis stopped. Check the model files and available memory before retrying.")
-                    raise ApiError(503, "inference_unavailable", message) from exc
+                    raise ApiError(503, "inference_unavailable", local_failure_message(exc)) from exc
             else:
                 report = self.pipeline().inspect(image_path)
             if report.vision.observation.response_status == "backend_error":
@@ -359,6 +378,8 @@ class InspectionService:
                                          "Component, location and evidence text use pretrained Qwen. "
                                          "Visual severity comes from the provisional rubric.",
                                      ))
+        if report.run_kind == "model":
+            return self.store.save(report, request, preview=make_preview(data))
         return self.store.save(report, request)
 
     def close(self):
