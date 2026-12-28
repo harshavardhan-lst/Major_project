@@ -376,9 +376,10 @@ class InspectionService:
                     "The submitted upload was validated only. This report describes a generated fixture.",
                 ))
             else:
-                report = replace(report, image=replace(report.image, filename=safe_name))
+                report = replace(report, image=replace(report.image, filename=safe_name),
+                                 image_sha256=report.image_sha256 or sha256(data).hexdigest())
                 if self.settings.inference_mode == "remote_finetuned":
-                    report = replace(report, adapter_sha256=self.settings.adapter_sha256, image_sha256=sha256(data).hexdigest(),
+                    report = replace(report, adapter_sha256=self.settings.adapter_sha256,
                                      limitations=report.limitations + (
                                          "Damage recognition comes from the verified fine-tuned LoRA adapter. "
                                          "Component, location and evidence text use pretrained Qwen. "

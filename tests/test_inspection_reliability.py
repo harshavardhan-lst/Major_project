@@ -148,6 +148,28 @@ class ReliabilityTests(unittest.TestCase):
             self.assertEqual(replay.headers["Idempotency-Replayed"], "true")
             self.assertEqual(replay.json(), reply.json())
 
+    def test_hosted_reports_for_renamed_identical_uploads_cannot_be_compared(self):
+        from src.bridge_inspection.vision.models import ModelSpec
+
+        backend = SimpleNamespace(
+            model_spec=ModelSpec("fixture/hosted", "fixture"), run_kind="model",
+            inference_mode="hosted_cuda", warmup=lambda: None, close=lambda: None,
+            generate=lambda *args, **kwargs: "Uncertain",
+        )
+        with patch("src.bridge_inspection.vision.qwen.CachedQwenBackend", return_value=backend), \
+                self.client(inference_mode="hosted_cuda") as client:
+            self.wait(lambda: client.get("/api/ready").status_code == 200)
+            data = synthetic_png()
+            ids = []
+            for name in ("first.png", "renamed.png"):
+                response = self.post(client, data=data, filename=name)
+                self.assertEqual(response.status_code, 201, response.text)
+                ids.append(response.json()["report"]["inspection_id"])
+            self.assertNotEqual(*ids)
+            reply = client.get("/api/inspections/compare", params={"first_id": ids[0], "second_id": ids[1]})
+            self.assertEqual(reply.status_code, 422)
+            self.assertEqual(reply.json()["error"]["code"], "duplicate_image")
+
     def test_idempotency_persists_across_restarts_and_rejects_changed_bytes(self):
         with self.client() as client:
             original = self.post(client, "retry-1")

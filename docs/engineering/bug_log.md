@@ -19,3 +19,9 @@ Line numbers refer to the file in each fix commit. All regression tests below us
 - **Reproduced by fault injection** at `backend/inspection_requests.py:179`. A drain exception after persistence left one admission, a locked slot and an active key. It also masked the saved result.
 - **Fix** Release local accounting in a nested finally block and log the error type without its message. Preserve the original result or failure and leave remote readiness and quarantine checks intact.
 - **Regression** `test_drain_exception_releases_admission_and_allows_saved_replay` reproduced all three leaked resources, then passed with a 201 and identical 200 replay. No real GPU failure was induced.
+
+## 4. Identical photos accepted for comparison
+
+- **Reproduced with a local hosted-backend stub** at `backend/service.py:379`. Reports without an image digest bypassed the existing comparison check in `backend/main.py:231`. Hosted CUDA and the standard remote path shared this omission.
+- **Fix** Fill a missing SHA-256 from the validated upload for new model reports. Preserve existing digests and leave historical reports unchanged.
+- **Regression** `test_hosted_reports_for_renamed_identical_uploads_cannot_be_compared` received 200 before the fix, then 422 with duplicate_image for two distinct saved IDs. This checks byte equality only.
