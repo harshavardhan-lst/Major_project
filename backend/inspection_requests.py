@@ -176,10 +176,16 @@ class InspectionRequests:
             raise ApiError(500, "internal_error", "An unexpected inspection error occurred.") from exc
         finally:
             stages.reset(token)
-            if remote := self.service.remote_gpu:
-                await asyncio.to_thread(remote.wait_for_drain, self.stopping)
-            self.slots.release()
-            self._release(identity)
+            try:
+                if remote := self.service.remote_gpu:
+                    await asyncio.to_thread(remote.wait_for_drain, self.stopping)
+            except Exception as exc:
+                # Leave remote quarantine intact. Readiness still gates new inference.
+                self.service.telemetry.emit("inspection_drain_error", level=logging.ERROR,
+                                            request_id=request_id, error=type(exc).__name__)
+            finally:
+                self.slots.release()
+                self._release(identity)
             self.service.telemetry.emit(
                 "inspection_work", request_id=request_id, outcome=outcome, stages_ms=rounded(timings),
                 duration_ms=round((perf_counter() - started) * 1000, 3),

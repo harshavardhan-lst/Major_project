@@ -13,3 +13,9 @@ Line numbers refer to the file in each fix commit. All regression tests below us
 - **Reproduced** at `backend/service.py:69`. Pillow decoded pixels even with an invalid PNG image-data checksum. The upload returned 201 and claimed its request key.
 - **Fix** Verify PNG chunks after dimension and frame checks, then reopen for full decoding. Invalid data returns the existing generic 422 error.
 - **Regression** `test_corrupt_png_data_checksum_rejected_before_key_claim` failed with 201 before the fix and passed afterward, including a corrected upload with the same key.
+
+## 3. Worker admission stuck after cleanup failure
+
+- **Reproduced by fault injection** at `backend/inspection_requests.py:179`. A drain exception after persistence left one admission, a locked slot and an active key. It also masked the saved result.
+- **Fix** Release local accounting in a nested finally block and log the error type without its message. Preserve the original result or failure and leave remote readiness and quarantine checks intact.
+- **Regression** `test_drain_exception_releases_admission_and_allows_saved_replay` reproduced all three leaked resources, then passed with a 201 and identical 200 replay. No real GPU failure was induced.

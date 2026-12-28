@@ -129,6 +129,25 @@ class ReliabilityTests(unittest.TestCase):
             self.assertEqual(reply.json()["error"]["code"], "invalid_image")
             self.assertEqual(self.post(client, "png-retry").status_code, 201)
 
+    def test_drain_exception_releases_admission_and_allows_saved_replay(self):
+        with self.client(inspection_queue=0) as client:
+            requests = client.app.state.inspections
+            remote = Mock()
+            remote.status.return_value.model = "ready"
+            remote.wait_for_drain.side_effect = RuntimeError("private drain detail")
+            try:
+                with patch.object(InspectionService, "remote_gpu", remote):
+                    reply = self.post(client, "drain-retry")
+            finally:
+                self.assertEqual((requests.admitted, requests.active_keys, requests.slots.locked()),
+                                 (0, {}, False))
+            self.assertEqual(reply.status_code, 201)
+            self.assertNotIn("private drain detail", reply.text)
+            replay = self.post(client, "drain-retry")
+            self.assertEqual(replay.status_code, 200)
+            self.assertEqual(replay.headers["Idempotency-Replayed"], "true")
+            self.assertEqual(replay.json(), reply.json())
+
     def test_idempotency_persists_across_restarts_and_rejects_changed_bytes(self):
         with self.client() as client:
             original = self.post(client, "retry-1")
