@@ -109,6 +109,15 @@ class ReliabilityTests(unittest.TestCase):
             self.assertEqual(client.app.state.service.readiness.database, "failed")
             self.assertEqual(self.post(client).json()["error"]["code"], "session_required")
 
+    def test_conflicting_idempotency_headers_cannot_bind_either_key(self):
+        with self.client() as client:
+            reply = client.post("/api/inspections", files={"file": ("fixture.png", synthetic_png())},
+                                headers=[("Idempotency-Key", "first"), ("Idempotency-Key", "second")])
+            self.assertEqual(reply.status_code, 422)
+            self.assertEqual(reply.json()["error"]["code"], "invalid_idempotency_key")
+            for key in ("first", "second"):
+                self.assertEqual(self.post(client, key, filename="other.png").status_code, 201)
+
     def test_idempotency_persists_across_restarts_and_rejects_changed_bytes(self):
         with self.client() as client:
             original = self.post(client, "retry-1")

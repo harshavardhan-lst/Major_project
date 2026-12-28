@@ -188,6 +188,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         request: Request, response: Response, user: Engineer,
         key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
     ):
+        if len(request.headers.getlist("idempotency-key")) > 1:
+            raise ApiError(422, "invalid_idempotency_key", "Send at most one Idempotency-Key header.")
         await run_in_threadpool(
             request.app.state.auth.limit, "inspection", user.id, config.inspection_limit, request.state.request_id, user.id,
         )
