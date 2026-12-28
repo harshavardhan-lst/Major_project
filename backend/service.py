@@ -66,7 +66,13 @@ def validate_upload(settings: Settings, filename: str, data: bytes) -> tuple[str
                     raise ApiError(413, "image_dimensions_exceeded", "The image exceeds the configured dimension limits.")
                 if getattr(image, "n_frames", 1) != 1:
                     raise ApiError(415, "animated_image", "Upload a single-frame image.")
-                image.load()
+                if image.format == "PNG":
+                    # Pixel decoding skips IDAT checksums. verify() consumes the stream.
+                    image.verify()
+                    with Image.open(BytesIO(data), formats=["PNG"]) as decoded:
+                        decoded.load()
+                else:
+                    image.load()
     except (Image.DecompressionBombError, Image.DecompressionBombWarning) as exc:
         raise ApiError(413, "image_dimensions_exceeded", "The image exceeds the configured dimension limits.") from exc
     except (OSError, ValueError, SyntaxError) as exc:

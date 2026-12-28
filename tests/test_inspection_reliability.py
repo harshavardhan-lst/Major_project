@@ -118,6 +118,17 @@ class ReliabilityTests(unittest.TestCase):
             for key in ("first", "second"):
                 self.assertEqual(self.post(client, key, filename="other.png").status_code, 201)
 
+    def test_corrupt_png_data_checksum_rejected_before_key_claim(self):
+        damaged = bytearray(synthetic_png())
+        chunk = damaged.index(b"IDAT")
+        length = int.from_bytes(damaged[chunk - 4:chunk], "big")
+        damaged[chunk + 4 + length] ^= 1  # Only the CRC changes. Pixels still decode.
+        with self.client() as client:
+            reply = self.post(client, "png-retry", bytes(damaged))
+            self.assertEqual(reply.status_code, 422)
+            self.assertEqual(reply.json()["error"]["code"], "invalid_image")
+            self.assertEqual(self.post(client, "png-retry").status_code, 201)
+
     def test_idempotency_persists_across_restarts_and_rejects_changed_bytes(self):
         with self.client() as client:
             original = self.post(client, "retry-1")
