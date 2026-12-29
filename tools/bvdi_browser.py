@@ -79,7 +79,8 @@ class Timings(logging.Handler):
                     # LocalPair submits sequentially, so each completion delimits one photo.
                     calls = self.traces.get("completed_calls", [])
                     row["model_calls"] = [
-                        {"stage": item["stage"], "seconds": item["seconds"]}
+                        {k: item.get(k) for k in ("stage", "seconds", "usage", "timings",
+                                                 "adapter_on", "cache_requested")}
                         for item in calls[self.call_offset:]
                     ]
                     self.call_offset = len(calls)

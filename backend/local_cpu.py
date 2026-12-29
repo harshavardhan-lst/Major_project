@@ -97,6 +97,8 @@ class InspectionJob(EchoGuardJob):
         if getattr(self, "diagnostics", None) is not None:
             self.diagnostics.setdefault("completed_calls", []).append({
                 "stage": stage, "seconds": reply["seconds"], "timings": reply.get("timings"),
+                "usage": reply.get("usage"), "adapter_on": options.get("adapter_on", False),
+                "cache_requested": options.get("cache", False),
             })
         return reply
 
@@ -104,8 +106,13 @@ class InspectionJob(EchoGuardJob):
         progress("Preparing guarded model worker")
         row = {"image": path.name, "requests": [], "checks": {}}
         with self.server("switchable") as server:
-            attempts = self.guarded_detection(server, row, encoded_image(image))
-            return self.evidence(server, row, image, attempts)
+            # Share only the lossless transport encoding, never a model answer or a crop.
+            row["_full_frame"] = encoded_image(image)
+            try:
+                attempts = self.guarded_detection(server, row, row["_full_frame"])
+                return self.evidence(server, row, image, attempts)
+            finally:
+                row.pop("_full_frame")
 
     def guarded_detection(self, server, row, photo):
         """Bracket one detector block with the original three cold probe calls.
@@ -168,7 +175,7 @@ class InspectionJob(EchoGuardJob):
             if finding["decision"] != "yes":
                 continue
             prompt = attribute_prompt(label, structured=True)
-            raw = self.request(server, row, encoded_image(image), f"attributes_{label}", prompt, 128,
+            raw = self.request(server, row, row["_full_frame"], f"attributes_{label}", prompt, 128,
                                schema=ATTRIBUTE_SCHEMA)["raw"]
             attempt = focused_attributes(label, raw, prompt)
             validated.append(replace(attempt, prompt_variant=f"raw_attributes_{label}", raw_response=raw))

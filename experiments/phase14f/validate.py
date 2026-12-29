@@ -45,7 +45,7 @@ def targeted_box(image, labels, survey):
 
 class SemanticJob(FusionJob):
     def evidence(self, server, row, image, attempts):
-        photo = encoded_image(image)
+        photo = row.get("_full_frame") or encoded_image(image)
         reply = self.request(server, row, photo, "blind_survey", SURVEY_PROMPT, 260, schema=SURVEY_SCHEMA)
         try:
             survey = validate_survey(reply["raw"])
