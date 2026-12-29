@@ -76,6 +76,7 @@ class Job:
             args += ("--load-mode", mode, "--no-repack", "--cache-ram", "0")
         server = LocalServer(exe, *files, self.directory / f"{kind}.log", measurements, mmap=compact,
                              arguments=args, check_cancel=self.check, request_timeout=self.options.request_timeout)
+        server.guard = getattr(self.options, "paging_guard", None)
         with server.running():
             if kind == "switchable":
                 loaded = server.request("/lora-adapters", timeout=2)

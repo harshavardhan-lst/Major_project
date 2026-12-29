@@ -212,6 +212,16 @@ def serve(config, tmp, performance, monitor):
             thread.join(240)
             performance["guard_samples"] = traces.get("workers", {}).get("switchable", {}).get("memory_samples", [])
             performance["guard_stop"] = traces.get("stop")
+            for worker in traces.get("worker_runs", []):
+                samples = worker["samples"]
+                performance.setdefault("worker_runs", []).append({
+                    "startup_seconds": worker["startup_seconds"],
+                    "host": [{k: v for k, v in row.items() if not k.startswith("process_")}
+                             for row in samples],
+                    "worker": [{k: v for k, v in row.items()
+                                if k.startswith("process_") or k == "monotonic_s"}
+                               for row in samples if "process_rss_bytes" in row],
+                })
             if thread.is_alive():
                 raise SetupError("Server shutdown did not complete.")
 

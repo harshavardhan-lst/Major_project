@@ -42,15 +42,17 @@ class LocalServer:
         self.check_cancel = check_cancel
         self.request_timeout = request_timeout
         self.measurements, self.process = measurements, None
+        self.guard = None  # Historical evaluation runners retain their original policy.
         self.opener = build_opener(ProxyHandler({}))
 
     def sample(self, stage):
         self.check_cancel()
-        row = self.paging.sample() | {"stage": stage}
+        row = self.paging.sample() | {"stage": stage, "monotonic_s": monotonic()}
         if self.process is not None and self.process.poll() is None:
             try:
                 mem = psutil.Process(self.process.pid).memory_info()
-                row.update(process_peak_working_set_bytes=mem.peak_wset, process_private_bytes=mem.private)
+                row.update(process_peak_working_set_bytes=mem.peak_wset, process_private_bytes=mem.private,
+                           process_rss_bytes=mem.rss)
             except psutil.NoSuchProcess:
                 pass
         samples = self.measurements["memory_samples"]
@@ -59,7 +61,10 @@ class LocalServer:
             if (row["available_physical_bytes"] <= STOP_BYTES
                     or row["commit_limit_bytes"] - row["committed_bytes"] <= STOP_BYTES):
                 raise MemoryError("Physical memory or commit headroom reached the 1 GiB stop threshold.")
-            if len(samples) >= 8 and all(s["page_reads_per_sec"] >= 50 or s["page_writes_per_sec"] >= 20
+            if self.guard is not None:
+                row["dispatch_paused"] = self.guard.observe(row, row["monotonic_s"])
+                row["recovering"] = self.guard.recovering
+            elif len(samples) >= 8 and all(s["page_reads_per_sec"] >= 50 or s["page_writes_per_sec"] >= 20
                                          for s in samples[-8:]):
                 raise MemoryError("Windows reported sustained hard-page I/O across eight samples.")
             if self.process.poll() is not None:
@@ -134,7 +139,10 @@ class LocalServer:
                         self.process.wait()
 
     def generate(self, image_data, prompt, limit, stage, *, options=None):
-        self.sample(stage)
+        row = self.sample(stage)
+        while row.get("dispatch_paused"):
+            sleep(1)
+            row = self.sample("before_image_request")
         result = Queue(maxsize=1)
         payload = {"messages": [{"role": "user", "content": [
             {"type": "image_url", "image_url": {"url": image_data}}, {"type": "text", "text": prompt},

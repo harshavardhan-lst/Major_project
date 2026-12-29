@@ -3,6 +3,7 @@
 from dataclasses import replace
 from time import sleep
 from .progress import stage as progress
+from .paging import PagingGuard
 from types import SimpleNamespace
 
 from experiments.cloud.phase12a.model_io import prepared_image_with_dimensions
@@ -73,7 +74,7 @@ class InspectionJob(EchoGuardJob):
     def wait_for_io(server):
         # Keep sampling through the original guard before adding more work.
         row = server.measurements["memory_samples"][-1]
-        while row["page_reads_per_sec"] >= 50 or row["page_writes_per_sec"] >= 20:
+        while row.get("dispatch_paused", row["page_reads_per_sec"] >= 50 or row["page_writes_per_sec"] >= 20):
             progress("Waiting for Windows memory activity to settle")
             sleep(1)
             row = server.sample("before_image_request")
@@ -223,7 +224,7 @@ class LocalCPU:
 
     def inspect(self, path, retriever):
         options = SimpleNamespace(strategy="switchable", cold_detector=False, compact_cpu=True,
-                                  load_mode=self.load_mode,
+                                  load_mode=self.load_mode, paging_guard=PagingGuard(),
                                   job_timeout=self.timeout, request_timeout=min(45, self.timeout))
         job = InspectionJob(path.parent, options)
         job.diagnostics = self.diagnostics
@@ -241,6 +242,12 @@ class LocalCPU:
         finally:
             if self.diagnostics is not None:
                 self.diagnostics["workers"] = job.data["workers"]
+                worker = job.data["workers"].get("switchable")
+                if worker:
+                    self.diagnostics.setdefault("worker_runs", []).append({
+                        "startup_seconds": worker.get("startup_seconds"),
+                        "samples": worker["memory_samples"],
+                    })
         if report.target_review and getattr(job, "screening_notes", None):
             report = replace(report, target_review=replace(report.target_review, screening_notes=job.screening_notes))
         severity = report.visual_severity
