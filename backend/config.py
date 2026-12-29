@@ -27,6 +27,8 @@ def valid_host(host: str) -> bool:
 class Settings(BaseModel):
     model_config = ConfigDict(hide_input_in_errors=True)
     inference_mode: InferenceMode = "synthetic"
+    bvdi_enabled: bool = True
+    cpu_load_mode: Literal["mmap", "none"] = "mmap"
     database: Path = Path("outputs/backend/inspections.sqlite3")
     qwen_cache: Path = Path(".cache/qwen")
     gpu_origin: str | None = None
@@ -122,6 +124,8 @@ class Settings(BaseModel):
     @classmethod
     def from_env(cls):
         mapping = {
+            "bvdi_enabled": "BVDI_ENABLED",
+            "cpu_load_mode": "CPU_LOAD_MODE",
             "inference_mode": "INFERENCE_MODE", "database": "DB_PATH", "qwen_cache": "QWEN_CACHE",
             "gpu_origin": "GPU_ORIGIN", "gpu_token": "GPU_TOKEN",
             "adapter_sha256": "ADAPTER_SHA256", "require_finetuned": "REQUIRE_FINETUNED",

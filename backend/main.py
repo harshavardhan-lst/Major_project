@@ -21,6 +21,7 @@ from src.bridge_inspection.vision.severity import SeverityLevel
 from .auth import AuthService
 from .auth_routes import CurrentUser, Engineer, admin_router, auth_router, current_user
 from .comparison import compare_saved
+from .bvdi_routes import router as bvdi_router
 from .visual_review import PhotoReview, reviewed_snapshot, review_result
 from .config import InferenceMode, Settings
 from .database import HistoryFilters, InactiveEngineer, InspectionRequest, inspection_from, review_from
@@ -200,6 +201,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             response.status_code = 200
         return saved
 
+    @router.get("/inspection-progress")
+    async def progress(request: Request, user: Engineer, key: Annotated[str, Header(alias="Idempotency-Key")]):
+        state = request.app.state.inspections.progress.get((user.id, key))
+        return {"stage": state.get("stage") if state else None}
+
     @router.get("/inspections", response_model=InspectionPage)
     def list_inspections(
         current: Annotated[InspectionService, Depends(service)], user: Engineer,
@@ -303,6 +309,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return current.store.review_history(str(inspection_id), user.id, limit, offset)
 
     app.include_router(router)
+    app.include_router(bvdi_router)
     app.include_router(auth_router)
     app.include_router(google_router)
     app.include_router(admin_router)

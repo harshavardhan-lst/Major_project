@@ -70,7 +70,10 @@ class Job:
         compact = getattr(self.options, "compact_cpu", False)
         if compact:
             # One upload per worker. Avoid a second repacked copy and cross-request prompt storage.
-            args += ("--load-mode", "mmap", "--no-repack", "--cache-ram", "0")
+            mode = getattr(self.options, "load_mode", "mmap")
+            if mode not in ("mmap", "none"):
+                raise ValueError("Unsupported CPU load mode")
+            args += ("--load-mode", mode, "--no-repack", "--cache-ram", "0")
         server = LocalServer(exe, *files, self.directory / f"{kind}.log", measurements, mmap=compact,
                              arguments=args, check_cancel=self.check, request_timeout=self.options.request_timeout)
         with server.running():

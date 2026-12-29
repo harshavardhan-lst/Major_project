@@ -1,6 +1,8 @@
 """Loopback validation with one bounded, isolated CPU worker per upload."""
 
 from dataclasses import replace
+from time import sleep
+from .progress import stage as progress
 from types import SimpleNamespace
 
 from experiments.cloud.phase12a.model_io import prepared_image_with_dimensions
@@ -65,7 +67,19 @@ def screening_notes(row):
 
 
 class InspectionJob(EchoGuardJob):
+    @staticmethod
+    def wait_for_io(server):
+        # Keep sampling through the original guard before adding more work.
+        row = server.measurements["memory_samples"][-1]
+        while row["page_reads_per_sec"] >= 50 or row["page_writes_per_sec"] >= 20:
+            progress("Waiting for Windows memory activity to settle")
+            sleep(1)
+            row = server.sample("before_image_request")
+
     def request(self, server, row, photo, stage, prompt, limit, **options):
+        self.wait_for_io(server)
+        progress("Verifying trained adapter" if stage == "adapter_probe" else
+                 "Identifying damage" if stage.startswith("detector") else "Checking visible evidence")
         if stage == "physical_clarification":
             # Keep the constrained choices, omit candidate descriptions from the question.
             prompt = ("Examine this view. For each field describe the actual material, shape "
@@ -79,6 +93,7 @@ class InspectionJob(EchoGuardJob):
         return reply
 
     def observe(self, path, image):
+        progress("Preparing guarded model worker")
         row = {"image": path.name, "requests": [], "checks": {}}
         with self.server("switchable") as server:
             self.attest_switch(server, path)
@@ -150,8 +165,9 @@ class LocalCPU:
     model_spec = QWEN_SPEC
     inference_provenance = f"local_validation_q4_k_m_q8_0_switchable_epoch_2_gguf_sha256:{ADAPTER_GGUF_SHA256}"
 
-    def __init__(self, timeout):
+    def __init__(self, timeout, load_mode="mmap"):
         self.timeout = timeout
+        self.load_mode = load_mode
         self.diagnostics = None
 
     def warmup(self):
@@ -164,6 +180,7 @@ class LocalCPU:
 
     def inspect(self, path, retriever):
         options = SimpleNamespace(strategy="switchable", cold_detector=False, compact_cpu=True,
+                                  load_mode=self.load_mode,
                                   job_timeout=self.timeout, request_timeout=min(45, self.timeout))
         job = InspectionJob(path.parent, options)
         job.diagnostics = self.diagnostics

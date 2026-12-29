@@ -171,7 +171,8 @@ class InspectionStore:
         ).fetchone():
             raise InactiveEngineer()
 
-    def save(self, report: InspectionReport, request: InspectionRequest, *, preview: bytes | None = None) -> tuple[dict, bool]:
+    def save(self, report: InspectionReport, request: InspectionRequest, *, preview: bytes | None = None,
+             diagnostics: str | None = None) -> tuple[dict, bool]:
         with measure("report_rendering"):
             data, markdown = render_json(report), render_markdown(report)
         with measure("database_persistence"), self._connection() as connection:
@@ -188,6 +189,9 @@ class InspectionStore:
             if preview is not None:
                 connection.execute("INSERT INTO inspection_previews(inspection_id, jpeg) VALUES (?, ?)",
                                    (report.inspection_id, preview))
+            if diagnostics is not None:
+                connection.execute("INSERT INTO bvdi_diagnostics(inspection_id,payload) VALUES (?,?)",
+                                   (report.inspection_id, diagnostics))
             if request.key is not None:
                 connection.execute(
                     "INSERT INTO owned_inspection_requests VALUES (?, ?, ?, ?)"

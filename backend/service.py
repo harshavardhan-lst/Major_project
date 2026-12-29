@@ -3,6 +3,7 @@
 from dataclasses import replace
 from hashlib import sha256
 from io import BytesIO
+import json
 import logging
 from pathlib import Path
 import re
@@ -26,6 +27,7 @@ from .config import REMOTE_MODES, Settings
 from .database import InspectionRequest, InspectionStore
 from .schemas import KnowledgeStatus, Readiness
 from .telemetry import Telemetry, rounded
+from .progress import stage
 
 IMAGE_EXTENSIONS = {".jpg": "JPEG", ".jpeg": "JPEG", ".png": "PNG"}
 IMAGE_VALIDATION_LOCK = Lock()
@@ -95,6 +97,8 @@ class InspectionService:
         self.settings = settings
         self.telemetry = Telemetry(settings.log_level)
         self._store = None
+        self.bvdi_enabled = False
+        existing = settings.database.is_file()
         started = perf_counter()
         failure = None
         try:
@@ -106,6 +110,13 @@ class InspectionService:
         self.telemetry.emit("database_initialization", status=self.database_state, error=failure,
                             level=logging.WARNING if failure else logging.INFO,
                             duration_ms=round((perf_counter() - started) * 1000, 3))
+        if self._store and settings.bvdi_enabled and settings.inference_mode == "local_cpu_validation":
+            from .bvdi_store import install
+            try:
+                install(self._store, existing=existing)
+                self.bvdi_enabled = True
+            except (OSError, sqlite3.Error) as exc:
+                self.telemetry.emit("bvdi_unavailable", level=logging.WARNING, error=type(exc).__name__)
         self._warmup_lock = Lock()
         self._warmed = False
         self.backend = self._configure_backend() if settings.inference_mode in (REMOTE_MODES | {"synthetic"}) else None
@@ -229,7 +240,7 @@ class InspectionService:
     def _configure_backend(self):
         if self.settings.inference_mode == "local_cpu_validation":
             from .local_cpu import LocalCPU
-            return LocalCPU(self.settings.inspection_timeout_seconds)
+            return LocalCPU(self.settings.inspection_timeout_seconds, self.settings.cpu_load_mode)
         if self.settings.inference_mode == "synthetic":
             return SyntheticDemoBackend()
         if self.settings.inference_mode == "hosted_cuda":
@@ -290,6 +301,7 @@ class InspectionService:
                          knowledge=knowledge_state, accepts_inspections=available)
 
     def retrieve(self, observation, severity):
+        stage("Retrieving engineering references")
         knowledge = self.knowledge
         if knowledge.status != "ready":
             return RetrievalResult("unavailable", knowledge.explanation)
@@ -386,6 +398,18 @@ class InspectionService:
                                          "Visual severity comes from the provisional rubric.",
                                      ))
         if report.run_kind == "model":
+            if self.bvdi_enabled:
+                try:
+                    with measure("segmentation"):
+                        stage("Locating candidate regions")
+                        from .segmentation import diagnose
+                        answers = report.target_review.predictions if report.target_review else {}
+                        gated = [label for label, value in answers.items() if value == "yes"]
+                        diagnostic = json.dumps(diagnose(data, gated), allow_nan=False)
+                except Exception as exc:
+                    self.telemetry.emit("segmentation_unavailable", level=logging.WARNING, error=type(exc).__name__)
+                else:
+                    return self.store.save(report, request, preview=make_preview(data), diagnostics=diagnostic)
             return self.store.save(report, request, preview=make_preview(data))
         return self.store.save(report, request)
 

@@ -18,6 +18,7 @@ from src.bridge_inspection.timing import measure, stages
 from .database import IdempotencyConflict, InactiveEngineer, InspectionRequest
 from .service import ApiError, InspectionService
 from .telemetry import rounded
+from . import progress
 
 KEY_PATTERN = re.compile(r"[A-Za-z0-9_-]{1,128}")
 
@@ -71,6 +72,7 @@ class InspectionRequests:
         self.slots = asyncio.Semaphore(self.workers)
         self.admitted = 0
         self.active_keys: dict[tuple[str, str], str] = {}
+        self.progress = {}
         self.tasks: set[asyncio.Task] = set()
         self.closing = False
         self.stopping = Event()
@@ -155,6 +157,10 @@ class InspectionRequests:
         timings = {} if self.service.telemetry.timings_enabled else None
         token = stages.set(timings)
         outcome = "failed"
+        state = {"stage": "Preparing image"}
+        if identity is not None:
+            self.progress[identity] = state
+        progress_token = progress.current.set(state)
         try:
             saved, replayed = await asyncio.to_thread(self.service.inspect, filename, data, submission)
             outcome = "replayed" if replayed else "created"
@@ -176,6 +182,8 @@ class InspectionRequests:
             raise ApiError(500, "internal_error", "An unexpected inspection error occurred.") from exc
         finally:
             stages.reset(token)
+            progress.current.reset(progress_token)
+            self.progress.pop(identity, None)
             try:
                 if remote := self.service.remote_gpu:
                     await asyncio.to_thread(remote.wait_for_drain, self.stopping)
