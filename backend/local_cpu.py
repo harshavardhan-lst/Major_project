@@ -6,16 +6,18 @@ from .progress import stage as progress
 from types import SimpleNamespace
 
 from experiments.cloud.phase12a.model_io import prepared_image_with_dimensions
+from experiments.cloud.phase12a.conversion import question
 from experiments.phase14b.cpu_smoke import PINS, ROOT, START_BYTES, verified
 from experiments.phase14c.artifacts import ADAPTER_SHA256, hash_file
 from experiments.phase14d.evidence import (
-    APPEARANCE, EXTENT, TEXT, attr_attempt, encoded_image, enum, object_schema, strict_object,
+    APPEARANCE, EXTENT, LABELS, TEXT, attr_attempt, encoded_image, enum, object_schema, strict_object,
 )
 from experiments.phase14d.validate import ADAPTER_FILE, ADAPTER_GGUF_SHA256
 from experiments.phase14f.validate_v2 import EchoGuardJob, copied_prompt
 from src.bridge_inspection.pipeline import InspectionPipeline
 from src.bridge_inspection.vision.remote_contract import QWEN_SPEC
 from src.bridge_inspection.vision.inspection import ObservationAttempt
+from src.bridge_inspection.vision.decomposed import parse_answer
 from src.bridge_inspection.vision.severity_attributes import attribute_prompt
 from src.bridge_inspection.vision.target_assessment import _read_attributes, assess_target_severity
 
@@ -85,7 +87,12 @@ class InspectionJob(EchoGuardJob):
             prompt = ("Examine this view. For each field describe the actual material, shape "
                       "and contact with the surrounding surface in your own words. "
                       "Select uncertain or outside_view and use null for absent detail.")
+        # Reuse only an identical image prefix in this upload's single slot.
+        # Never reuse a prefix across a crop, adapter change or cold probe.
+        if not options.get("adapter_on") and not options.get("probe"):
+            options["cache"] = photo == getattr(self, "_base_photo", None)
         reply = super().request(server, row, photo, stage, prompt, limit, **options)
+        self._base_photo = None if options.get("adapter_on") else photo
         if getattr(self, "diagnostics", None) is not None:
             self.diagnostics.setdefault("completed_calls", []).append({
                 "stage": stage, "seconds": reply["seconds"], "timings": reply.get("timings"),
@@ -96,9 +103,45 @@ class InspectionJob(EchoGuardJob):
         progress("Preparing guarded model worker")
         row = {"image": path.name, "requests": [], "checks": {}}
         with self.server("switchable") as server:
-            self.attest_switch(server, path)
-            attempts = self.detect(server, path, row)
+            attempts = self.guarded_detection(server, row, encoded_image(image))
             return self.evidence(server, row, image, attempts)
+
+    def guarded_detection(self, server, row, photo):
+        """Bracket one detector block with the original three cold probe calls.
+
+        The active probe is already the exact spalling question on this upload.
+        Hold every answer until the off/on/off signature check succeeds.
+        """
+        trace = self.data["switch_probe"] = {"image": row["image"], "requests": []}
+
+        def probe(active):
+            return self.request(server, trace, photo, "adapter_probe", question("spalling"), 12,
+                                adapter_on=active, probe=True)
+
+        before = probe(False)
+        active = probe(True)
+        replies = {"spalling": active}
+        for label in LABELS:
+            if label not in replies:
+                replies[label] = self.request(server, row, photo, f"detector_{label}",
+                                              question(label), 12, adapter_on=True,
+                                              cache=not self.options.cold_detector)
+        after = probe(False)
+        signatures = [(x["raw"], x.get("logprobs")) for x in (before, active, after)]
+        trace["verified_switch"] = signatures[0] == signatures[2] and signatures[0] != signatures[1]
+        if not trace["verified_switch"]:
+            raise ValueError("The runtime did not demonstrate a reversible change with the adapter switched on.")
+        row["requests"].append(active | {"stage": "detector_spalling", "adapter_on": True,
+                                         "reused_from": "active_probe"})
+        row["predictions"] = {}
+        attempts = []
+        for label in LABELS:
+            raw = replies[label]["raw"]
+            answer = parse_answer(label, question(label), raw)
+            row["predictions"][label] = answer.answer
+            attempts.append(ObservationAttempt(label, raw, answer.response_status,
+                                               None if answer.response_status == "parsed" else "Invalid detector answer."))
+        return attempts
 
     def evidence(self, server, row, image, attempts):
         vision = super().evidence(server, row, image, attempts)
