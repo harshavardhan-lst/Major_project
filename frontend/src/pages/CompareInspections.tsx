@@ -65,6 +65,10 @@ export function ComparisonResult({ pair }: { pair: [string, string] }) {
   const { inspections, reason, explanation } = result.data
   const synthetic = inspections.some((finding) => finding.run_kind === 'synthetic')
   const title = priorityTitle(result.data)
+  const technical = <details className="panel content-panel">
+    <summary>Technical evidence and engineering references</summary>
+    <div className="comparison-grid"><Findings finding={inspections[0]} side="A" /><Findings finding={inspections[1]} side="B" /></div>
+  </details>
   const automated = <>
     <section className="panel content-panel" role="status" aria-label="Inspection comparison">
       <SectionHeading title={title}>{synthetic ? 'Demonstration' : 'Automated observations'} · Provisional inspection priority</SectionHeading>
@@ -79,13 +83,10 @@ export function ComparisonResult({ pair }: { pair: [string, string] }) {
       <div className="priority-lines">{explanation?.map((line, index) => <p key={index}>{line}</p>) ?? reason}</div>
       <p><strong>Human engineer review required.</strong> Visual screening cannot establish structural safety.</p>
     </section>
-    <details className="panel content-panel">
-      <summary>Technical evidence and engineering references</summary>
-      <div className="comparison-grid"><Findings finding={inspections[0]} side="A" /><Findings finding={inspections[1]} side="B" /></div>
-    </details>
+    {technical}
   </>
   return synthetic ? <>{automated}<VisualReview comparison={result.data} /></> :
-    <BvdiReview key={pair.join(':')} comparison={result.data}>{automated}</BvdiReview>
+    <BvdiReview key={pair.join(':')} technical={technical} comparison={result.data}>{automated}</BvdiReview>
 }
 
 export default function CompareInspections() {

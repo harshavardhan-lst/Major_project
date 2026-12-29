@@ -82,6 +82,27 @@ const form = (side: string) => within(screen.getByRole('group', { name: 'Bridge 
 const change = (control: HTMLElement, value: string) => fireEvent.change(control, { target: { value } })
 const lastBody = () => vi.mocked(api.bvdi).mock.calls.at(-1)![0]
 
+it('shows one three-line order and copies only screened fields into an unconfirmed draft', async () => {
+  const empty = { component: null, view: 'limited', range: null, unresolved: [], guidance: [], gap: 'a clearer view', rows: [] }
+  vi.mocked(api.bvdi).mockResolvedValue({ ...draft, preliminary: {
+    version: 'fixture', basis: 'screened_model', outcome: 'INSUFFICIENT', explanation: ['A photo.', 'B photo.', 'Check the view.'],
+    cards: [{ ...empty, rows: [{
+      damage: 'crack', screened: true, detector: 'yes', region: null, cue: 'Fixture', conflict: false,
+      note: null, location: 'upper left', extent: null, effect: null, features: [], attribute_evidence: null,
+    }] }, empty],
+  } })
+  open()
+  await screen.findByText('Check the view.')
+  expect(document.querySelectorAll('.priority-lines li')).toHaveLength(3)
+  expect(document.querySelectorAll('.priority-lines')).toHaveLength(1)
+  fireEvent.click(screen.getByText('Use screened findings as a draft'))
+  await waitFor(() => expect(lastBody().photos[0].findings[0].presence).toBe('present'))
+  expect(lastBody().photos[0].findings[0]).toMatchObject({ location: 'upper left', extent: null, effect: null, confirmed: false })
+  expect(lastBody().photos[1].findings[0].presence).toBe('unresolved')
+  expect(lastBody().confirmed).toBe(false)
+  expect(lastBody().save).toBe(false)
+})
+
 it('starts with unique unresolved suggestions, independent visibility and no implied confirmation', async () => {
   vi.mocked(api.diagnostics).mockResolvedValueOnce({ ...first, suggested: ['crack', 'corrosion', 'crack'] })
   open()

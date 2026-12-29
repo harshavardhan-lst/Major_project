@@ -68,6 +68,7 @@ export interface PhotoResult {
 }
 
 export interface BvdiResult {
+  preliminary?: Preliminary
   version: string
   photos: Pair<PhotoResult>
   priority: 'A_FIRST' | 'B_FIRST' | 'EQUAL' | 'INSUFFICIENT'
@@ -75,6 +76,27 @@ export interface BvdiResult {
   rules: string[]
   saved: boolean
   reviewed_at: string | null
+}
+
+export interface EvidenceCard {
+  component: string | null
+  view: string | null
+  gap: string | null
+  range: Interval
+  unresolved: Damage[]
+  rows: {
+    damage: Damage; screened: boolean; detector: string | null; region: string | null
+    cue: string | null; conflict: boolean; note: string | null; location: string | null
+    extent: string | null; effect: string | null; features: string[]; attribute_evidence: string | null
+  }[]
+  guidance: { damage: Damage; locator: string; url: string; title: string; check: string; excerpt: string }[]
+}
+export interface Preliminary {
+  version: string
+  outcome: BvdiResult['priority']
+  basis: 'engineer' | 'screened_model'
+  explanation: [string, string, string]
+  cards: Pair<EvidenceCard>
 }
 
 export type SavedBvdi = BvdiResult & { inputs: BvdiInputs }

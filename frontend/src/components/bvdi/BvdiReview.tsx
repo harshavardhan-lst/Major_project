@@ -8,6 +8,7 @@ import { displayDate, labelText, shortId } from '../../utils/display'
 import { VisualReview } from '../VisualReview'
 import { ErrorNotice, LoadingBlock, SeverityBadge } from '../ui'
 import { DiagnosticViewer } from './DiagnosticViewer'
+import { EvidenceLinks, EvidenceOrder, prepareDraft } from './EvidenceOrder'
 import { description, intervalText, newFinding, Observations } from './Observations'
 import './bvdi.css'
 
@@ -51,15 +52,15 @@ async function loadReview(reports: Pair<ComparisonFinding>, signal: AbortSignal)
   return { diagnostics, saved }
 }
 
-type Props = { comparison: InspectionComparison; children: ReactNode }
+type Props = { comparison: InspectionComparison; children: ReactNode; technical?: ReactNode }
 
-export function BvdiReview({ comparison, children }: Props) {
+export function BvdiReview({ comparison, children, technical }: Props) {
   const load = useCallback((signal: AbortSignal) => loadReview(comparison.inspections, signal), [comparison])
   const review = useResource(load)
   if (review.loading) return <><LoadingBlock label="Loading candidate regions and saved review" />{children}</>
   if (review.error) return <><ErrorNotice message={`BVDI review unavailable. ${review.error}`} retry={review.retry} />{children}</>
   if (!review.data) return <>{children}<VisualReview comparison={comparison} /></>
-  return <Workspace comparison={comparison} {...review.data}>{children}</Workspace>
+  return <Workspace comparison={comparison} technical={technical} {...review.data}>{children}</Workspace>
 }
 
 function initialize(reports: Pair<ComparisonFinding>, diagnostics: Pair<Diagnostics>, saved: SavedBvdi | null) {
@@ -84,7 +85,7 @@ function initialize(reports: Pair<ComparisonFinding>, diagnostics: Pair<Diagnost
   return { inputs, restored }
 }
 
-function Workspace({ comparison, diagnostics, saved, children }: Props & {
+function Workspace({ comparison, diagnostics, saved, children, technical }: Props & {
   diagnostics: Pair<Diagnostics>; saved: SavedBvdi | null
 }) {
   const reports = comparison.inspections
@@ -92,6 +93,7 @@ function Workspace({ comparison, diagnostics, saved, children }: Props & {
   const [inputs, setInputs] = useState(initial.inputs)
   const [stored, setStored] = useState<BvdiResult | null>(initial.restored)
   const [saving, setSaving] = useState(false)
+  const [drafted, setDrafted] = useState(false)
   const [saveError, setSaveError] = useState('')
   const { photos, comparable, confirmed } = inputs
   const reviewed = photos.every(photo => photo.findings.every(item => item.confirmed))
@@ -109,6 +111,10 @@ function Workspace({ comparison, diagnostics, saved, children }: Props & {
   }, [inputs, stored])
   const preview = useResource(calculate)
   const result = stored ?? preview.data
+  const order = result?.preliminary
+  const drafts = order && photos.map((p, i) => prepareDraft(p, order.cards[i]))
+  const canDraft = drafts && !drafted && !confirmed && !saving && photos.every(p => p.findings.every(f => !f.confirmed)) &&
+    drafts.some((p, i) => p.findings.some((f, j) => f !== photos[i].findings[j]))
 
   function edit(change: Partial<BvdiInputs>) {
     setStored(null)
@@ -136,6 +142,7 @@ function Workspace({ comparison, diagnostics, saved, children }: Props & {
         <p>Bridge Visual Damage Index · Provisional research rubric for visual inspection</p></div>
       <strong className="bv-status">{status}</strong>
     </header>
+    {order && <EvidenceOrder value={order} />}
     {saved && !initial.restored && <p className="bv-note">New suggestions need review. Prior confirmations have been cleared for the affected photo.</p>}
     <div className="comparison-grid">
       {reports.map((report, i) => {
@@ -148,23 +155,33 @@ function Workspace({ comparison, diagnostics, saved, children }: Props & {
           <DiagnosticViewer id={report.inspection_id} side={sides[i]} info={info} />
           <div className="bv-auto">
             <div className="bv-row"><strong>Automated observations</strong><SeverityBadge level={report.level} /></div>
-            <p>AI suggestions · {Array.from(new Set([...info.suggested, ...info.supported])).map(labelText).join(', ') || 'None recorded'}</p>
+            <p>Screened findings · {info.supported.map(labelText).join(', ') || 'None recorded'}</p>
+            {info.suggested.some(k => !info.supported.includes(k)) && <p>Unresolved · {info.suggested.filter(k => !info.supported.includes(k)).map(labelText).join(', ')}</p>}
             {(info.component || info.location) && <p>Model location · {[info.component, info.location].filter(Boolean).join(' · ')}</p>}
           </div>
+          {order && <EvidenceLinks card={order.cards[i]} />}
           <div className="bv-row"><strong>Provisional severity</strong>
             {assessment ? <SeverityBadge level={assessment.grade} /> : 'Pending'}</div>
           <p>Severity interval · {intervalText(assessment?.interval)}</p>
           <p>{!photos[i].findings.length ? 'No findings entered' :
             photos[i].findings.every(item => item.confirmed) ? 'Observations reviewed' : 'Review pending'}
-            {assessment && (assessment.missing.length ? ' · Missing ' + assessment.missing.join(', ') : ' · Evidence complete')}</p>
+            {assessment && (!order || confirmed) && (assessment.missing.length ? ' · Missing ' + assessment.missing.join(', ') : ' · Evidence complete')}</p>
         </article>
       })}
     </div>
     <details className="panel content-panel bv-automated">
       <summary>Automated observations and engineering references</summary>
-      <div className="page-stack">{children}</div>
+      <div className="page-stack">{order || preview.loading ? technical : children}</div>
     </details>
     <div><h2>Guided engineering confirmation</h2>
+      {canDraft && <div className="bv-row">
+        <button className="btn btn-secondary" onClick={() => {
+          setDrafted(true)
+          edit({ photos: [drafts[0], drafts[1]] })
+        }}>Use screened findings as a draft</button>
+        <small>Fills unresolved rows only. Check each suggestion before confirming.</small>
+      </div>}
+      {drafted && !confirmed && <p className="bv-note">Draft started from model suggestions. Review every entry before confirmation.</p>}
       <p>Check each photo independently. Localized means one area, distributed means separate areas and widespread means much of the visible surface. Leave unclear details unknown.</p></div>
     <fieldset className="comparison-grid" disabled={saving}>
       {photos.map((photo, i) => <Observations key={photo.inspection_id} photo={photo} side={sides[i]} report={reports[i]}
@@ -190,8 +207,9 @@ function Workspace({ comparison, diagnostics, saved, children }: Props & {
               <span>Interval · {intervalText(photo.interval)}</span>
             </div>)}
           </div>
-          <h3>{recommendations[eligible ? result.priority : 'INSUFFICIENT']}</h3>
-          {(eligible || result.priority === 'INSUFFICIENT') && <div className="priority-lines">
+          {order ? <a className="text-link" href="#inspection-order">View preliminary inspection order</a> :
+            <h3>{recommendations[eligible ? result.priority : 'INSUFFICIENT']}</h3>}
+          {!order && (eligible || result.priority === 'INSUFFICIENT') && <div className="priority-lines">
             {result.explanation.map((line, i) => <p key={i}>{line}</p>)}
           </div>}
           {stored && <p><strong>Reviewed assessment saved</strong> · {displayDate(stored.reviewed_at)}</p>}
@@ -202,6 +220,8 @@ function Workspace({ comparison, diagnostics, saved, children }: Props & {
         <summary>Technical evidence and BVDI rules</summary>
         <p>Completion-Interval Severity Assessment · {result.version}</p>
         <p>{result.rules.join(' · ')}</p>
+        {order && <p>Relative comparison · {order.version}. The lower end of one range must exceed the upper end of the other.
+          Equal priority requires matching complete reviewed grades. Field protocols guide evidence collection and do not prescribe the order.</p>}
         <div className="comparison-grid">{photos.map((photo, i) => <div key={photo.inspection_id}>
           <strong>Bridge {sides[i]} · {labelText(photo.visibility)} visibility</strong>
           {photo.findings.map(item => {

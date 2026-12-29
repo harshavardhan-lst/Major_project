@@ -92,3 +92,13 @@
   .bv-photo { align-self: start; break-inside: avoid; }
   .bv-results .bv-details::details-content { content-visibility: visible; }
 }
+.bv-order { border-left: 4px solid var(--ink); scroll-margin-top: 90px; }
+.bv-order h2, .bv-order .priority-lines { margin: 8px 0; }
+.bv-order li { margin: 4px 0; line-height: 1.5; }
+.bv-order ol { padding-left: 20px; }
+.bv-links section { border-top: 1px solid var(--border); padding: 10px 0; overflow-wrap: anywhere; }
+.bv-links p { margin: 5px 0; }
+@media print {
+  .bv-links::details-content { content-visibility: visible; }
+  .bv-order { break-inside: avoid; }
+}
