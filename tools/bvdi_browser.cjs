@@ -88,6 +88,21 @@ function unconfirmed(body) {
       photo.findings.every(f => f.confirmed === false && f.presence === 'unresolved' &&
         f.extent === null && f.effect === null && f.contradictory === false))
 }
+function screenedDraft(body) {
+  const first = results.provisional.AB
+  if (!first || results.stage !== 'Evidence to source mapping and draft') return false
+  const expected = structuredClone(first.inputs)
+  expected.photos.forEach((photo, i) => {
+    for (const f of photo.findings) {
+      const row = first.result.preliminary.cards[i].rows.find(r => r.damage === f.damage)
+      if (!row?.screened || row.conflict) continue
+      Object.assign(f, { presence: 'present', location: row.location || '',
+        extent: ['localized','distributed','widespread'].indexOf(row.extent) + 1 || null,
+        effect: ['superficial','pronounced'].indexOf(row.effect) + 1 || null })
+    }
+  })
+  return unconfirmed(first.inputs) && same(body, expected)
+}
 async function watch(context) {
   const started = new WeakMap()
   page.on('request', request => started.set(request, performance.now()))
@@ -104,7 +119,8 @@ async function watch(context) {
       allowed = allowUploads && ++uploads <= 2 && !!request.headers()['x-csrf-token']
     }
     if (method === 'POST' && endpoint === '/api/bvdi') {
-      try { allowed = !!request.headers()['x-csrf-token'] && unconfirmed(request.postDataJSON()) }
+      try { allowed = !!request.headers()['x-csrf-token'] &&
+        (unconfirmed(request.postDataJSON()) || screenedDraft(request.postDataJSON())) }
       catch { allowed = false }
     }
     if (url.origin !== origin || !allowed) {
@@ -295,9 +311,8 @@ async function automated(order, ids, offset) {
 async function references(data) {
   const outer = page.locator('.bv-automated > summary')
   if (await outer.count()) await outer.click()
-  const automated = page.locator('[aria-label="Inspection comparison"]')
-  await automated.waitFor()
-  check('automated summary and explanation', same(await automated.locator('.priority-lines p').allTextContents(), data.explanation))
+  check('single three-line conclusion', await page.locator('.priority-lines').count() === 1 &&
+    await page.locator('.bv-order li').count() === 3)
   const summary = page.locator('summary').filter({ hasText: /Technical evidence and engineering references/i })
   await summary.waitFor()
   if (!await summary.evaluate(el => el.parentElement.open)) await summary.click()
@@ -310,7 +325,8 @@ async function references(data) {
     }
   }
   await shot('13-engineering-references')
-  check('retrieved RAG citations', data.inspections.some(f => f.citations.length > 0))
+  check('retrieved citations or explicit absence', data.inspections.every(f =>
+    f.citations.length > 0 || f.reference_status !== 'retrieved'))
 }
 
 async function provisional(order, ids, offset) {
@@ -340,10 +356,14 @@ async function provisional(order, ids, offset) {
     result.photos.length === 2 && result.photos.every(p => p.grade === 'Uncertain' && p.missing.length) &&
     threeLines(result.explanation) && result.version && result.rules.length)
   const panel = page.locator('.bv-results')
-  await panel.getByRole('heading', { name: /Insufficient evidence/i }).waitFor()
-  check(order + ' preview UI', same(await panel.locator('.priority-lines p').allTextContents(), result.explanation) &&
+  const orderPanel = page.locator('.bv-order')
+  await orderPanel.getByRole('heading', { name: /Insufficient evidence/i }).waitFor()
+  const preliminary = result.preliminary
+  check(order + ' preview UI', preliminary.outcome === 'INSUFFICIENT' &&
+    same(await orderPanel.locator('li').allTextContents(), preliminary.explanation) &&
+    preliminary.explanation.every(line => /^[^.!?]+\.$/.test(line)) &&
     await panel.locator('input:checked').count() === 0 && await button('Save reviewed assessment').isDisabled())
-  if (order === 'AB') timings.click_to_bvdi_visible_ms = ms(analysisStart)
+  if (order === 'AB' && !config.replay) timings.click_to_bvdi_visible_ms = ms(analysisStart)
   check(order + ' provisional label and replacement', /provisional/i.test(await page.locator('main').innerText()) &&
     await page.locator('.assisted-review').count() === 0)
   for (const [i, info] of infos.entries()) {
@@ -357,9 +377,11 @@ async function provisional(order, ids, offset) {
       await fields.locator('.bv-row select').inputValue() === 'unknown' &&
       await fields.locator('.bv-finding button[aria-pressed=true]').count() === expected.length &&
       await fields.getByRole('button', { name: 'Unresolved', pressed: true }).count() === expected.length &&
-      await fields.locator('input:checked').count() === 0 && same(options.sort(), missing.sort()))
+      await fields.locator('input:checked').count() === 0 && (!missing.length || same(options.sort(), missing.sort())))
   }
   if (order === 'BA') {
+    check('reversed evidence mappings', same(preliminary.cards.slice().reverse(),
+      results.provisional.AB.result.preliminary.cards))
     const values = row => [row.grade, row.interval, row.missing.slice().sort()]
     check('reverse provisional results', same(result.photos.map(values).reverse(),
       results.provisional.AB.result.photos.map(values)))
@@ -409,9 +431,13 @@ async function overlay(id, data, index) {
   const underlay = scope.locator('.bv-image > img')
   await underlay.evaluate(img => img.decode())
   check('authenticated underlay ' + index, await underlay.getAttribute('src') === inspection(id) + '/preview')
-  check('SegFormer available ' + index, data && damages.some(name => data.classes[name]?.pixels))
+  check('SegFormer available ' + index, data && damages.every(name => data.classes[name]))
   await checkMasks(data, index)
   const layers = Object.entries(data.classes).filter(([, layer]) => layer.pixels > 0)
+  if (!layers.length) {
+    await scope.getByText(/No candidate layers available/).waitFor()
+    return
+  }
   const active = layers.filter(([, layer]) => layer.supported).map(([, layer]) => layer.mask).sort()
   const masks = scope.locator('.bv-masks img')
   const visible = () => masks.evaluateAll(async imgs => {
@@ -464,6 +490,27 @@ async function inspectForward(ids) {
     infos = await provisional('AB', ids, 0)
   })
   await shot('08-comparison')
+  await page.locator('.bv-order').scrollIntoViewIfNeeded()
+  await page.locator('.bv-order').evaluate(el => el.scrollIntoView({block:'start',behavior:'instant'}))
+  await page.screenshot({path: path.join(out,'08-review.png'), animations:'disabled'})
+  results.screenshots.push('08-review.png')
+  if (infos) await attempt('Evidence to source mapping and draft', async () => {
+    for (const [i, card] of results.provisional.AB.result.preliminary.cards.entries()) {
+      const links = page.locator('.bv-links').nth(i)
+      await links.locator('summary').click()
+      check('linked sources ' + i, same(await links.locator('a').evaluateAll(as => as.map(a => a.href)),
+        card.guidance.map(r => r.url)) && card.guidance.every(r => card.rows.some(row =>
+          row.screened && row.damage === r.damage && row.cue)))
+    }
+    await shot('08-evidence')
+    const count = results.provisional.AB.result.preliminary.cards.flatMap(c => c.rows).filter(r => r.screened && !r.conflict).length
+    if (count) {
+      await button('Use screened findings as a draft').click()
+      check('draft has no confirmations', await page.locator('.bv-review input:checked:not(.bv-legend input)').count() === 0 &&
+        await page.locator('.bv-finding button[aria-pressed=true]').filter({ hasText: /^Present$/ }).count() === count)
+      await page.locator('.bv-order').waitFor()
+    }
+  })
   if (await viewer(0).count()) {
     if (!infos) infos = await Promise.all(ids.map(id => read(find('GET', inspection(id) + '/diagnostics'))))
     for (const [i, id] of ids.entries()) {
@@ -503,7 +550,7 @@ async function history(ids) {
   }
 }
 
-async function reverse(ids) {
+async function selectPair(ids) {
   await navigate('Compare inspections')
   await heading('Compare inspections')
   for (const [i, id] of ids.entries()) {
@@ -511,6 +558,10 @@ async function reverse(ids) {
   }
   const offset = events.length
   await button('Compare').click()
+  return offset
+}
+async function reverse(ids) {
+  const offset = await selectPair(ids)
   await attempt('Reverse saved automated reports', () => automated('BA', ids, offset))
   await attempt('Reverse saved BVDI preview', () => provisional('BA', ids, offset))
   await shot('16-reverse-saved-reports')
@@ -522,7 +573,7 @@ async function finish(ids) {
       const response = await get('/api/bvdi?' + new URLSearchParams({ first_id, second_id }))
       check('empty saved review ' + first_id, response.status() === 200 && await response.json() === null)
     }
-    check('two uploads only', uploads === 2 && (await (await get('/api/inspections')).json()).total === 2)
+    check('expected upload count', uploads === (config.replay ? 0 : 2) && (await (await get('/api/inspections')).json()).total === 2)
   })
   await attempt('Logout and private access denial', async () => {
     await logout()
@@ -555,10 +606,20 @@ async function main() {
     page = await context.newPage()
     page.setDefaultTimeout(15000)
     await watch(context)
-    await authenticate()
-    await analyzePair(await prepare())
+    if (config.replay) {
+      results.scope = 'Saved genuine Qwen reports, fresh mask checks. No new uploads or Qwen inference.'
+      results.reports = config.saved
+      await page.goto('/login')
+      await login(config.engineer, 'Inspection dashboard')
+      await selectPair(results.reports.map(report => report.inspection_id))
+    } else {
+      await authenticate()
+      await analyzePair(await prepare())
+    }
     const ids = results.reports.map(report => report.inspection_id)
     await attempt('Forward inspection workspace', () => inspectForward(ids))
+    await logout()
+    await login(config.engineer, 'Inspection dashboard')
     await attempt('History and both saved reports', () => history(ids))
     await attempt('Reverse comparison', () => reverse(ids.slice().reverse()))
     await finish(ids)

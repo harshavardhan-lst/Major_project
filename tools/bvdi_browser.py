@@ -37,7 +37,7 @@ def browser_path():
     raise SetupError("No installed Chrome or Edge found in the standard Windows locations.")
 
 
-def preflight(directory):
+def preflight(directory, names):
     dist = ROOT / "frontend/dist"
     if not (dist / "index.html").is_file() or not any(
         b"/bvdi" in asset.read_bytes() for asset in (dist / "assets").glob("*.js")
@@ -46,7 +46,9 @@ def preflight(directory):
     if not shutil.which("node"):
         raise SetupError("Node.js is missing from PATH.")
     photos = []
-    for name in ("crack_1.jpg", "spalling_1.jpg"):
+    for name in names:
+        if Path(name).name != name or Path(name).suffix.lower() not in {".jpg", ".jpeg", ".png"}:
+            raise SetupError("Pass two image basenames under --images.")
         file = directory / name
         if not file.is_file():
             raise SetupError(f"Missing {name}. Set --images to the directory containing both photos.")
@@ -106,6 +108,51 @@ def monitor_ram(stop, samples):
         stop.wait(1)
 
 
+def restore_qa_pair(app, config, tmp):
+    """Recheck a recorded genuine pair in a disposable database without invoking Qwen."""
+    from backend.auth import PASSWORDS
+    from backend.auth_schemas import Registration
+    from backend.database import InspectionRequest, database_connection
+    from backend.local_cpu import LocalCPU, QWEN_SPEC
+    from backend.schemas import Report
+    from backend.segmentation import diagnose
+    from backend.service import make_preview
+    from src.bridge_inspection.reporting.inspection import InspectionReport
+
+    store = app.state.service.store
+    if store.path.resolve() != (tmp / "qa.sqlite3").resolve():
+        raise SetupError("Replay requires the disposable QA database.")
+    old = json.loads(Path(config["replay"]).read_bytes())
+    credentials = config["engineer"]
+    owner = app.state.auth.accounts.create(Registration(full_name="QA Engineer", **credentials),
+        PASSWORDS.hash(credentials["password"]), uuid4().hex, status="active")
+    with database_connection(store.path) as db:
+        version, = db.execute("SELECT auth_version FROM users WHERE user_id=?", (owner,)).fetchone()
+    config["saved"] = []
+    for i, (raw, photo) in enumerate(zip(old["reports"], config["photos"], strict=True)):
+        report = Report.model_validate(raw)
+        if (not old["checks"].get(f"fresh local model report {i}") or report.run_kind != "model"
+                or report.inference_mode != MODE or report.image_sha256 != photo["sha256"]
+                or report.adapter_sha256 != config["adapter"] or report.inference_provenance != LocalCPU.inference_provenance
+                or (report.model.name, report.model.revision) != QWEN_SPEC):
+            raise SetupError("The recorded model, adapter or input does not match.")
+        fields = dict(report)
+        for key in ("human_inspector_review_required", "schema_version"):
+            fields.pop(key)
+        snapshot = InspectionReport(**(fields | {"model": QWEN_SPEC, "inspection_id": str(report.inspection_id)}))
+        data = Path(photo["path"]).read_bytes()
+        if hashlib.sha256(data).hexdigest() != report.image_sha256:
+            raise SetupError("The QA input changed.")
+        masks = diagnose(data, [k for k, v in report.target_review.predictions.items() if v == "yes"])
+        prior = old["diagnostics"][snapshot.inspection_id]["diagnostic"]
+        if (masks["model_sha256"] != prior["model_sha256"] or
+                any(layer["pixels"] != prior["classes"][k]["pixels"] for k, layer in masks["classes"].items())):
+            raise SetupError("The new segmentation differs from the saved counts.")
+        store.save(snapshot, InspectionRequest(owner, version), preview=make_preview(data),
+                   diagnostics=json.dumps(masks, allow_nan=False))
+        config["saved"].append(raw)
+
+
 def serve(config, tmp, performance, monitor):
     import uvicorn
     from backend.auth import PASSWORDS
@@ -154,6 +201,8 @@ def serve(config, tmp, performance, monitor):
                 sleep(0.1)
             if hasattr(app.state.service.backend, "diagnostics"):
                 app.state.service.backend.diagnostics = traces
+            if config.get("replay"):
+                restore_qa_pair(app, config, tmp)
             return subprocess.run(
                 ["node", str(ROOT / "tools/bvdi_browser.cjs")], cwd=ROOT,
                 input=json.dumps(config).encode(), timeout=900, check=False,
@@ -189,6 +238,8 @@ def summarize_images(performance, summary):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--images", type=Path, default=ROOT.parent / "Major_projects/images")
+    parser.add_argument("--pair", nargs=2, default=["crack_1.jpg", "spalling_1.jpg"])
+    parser.add_argument("--replay", type=Path, help="Existing genuine browser JSON for history-only checks")
     parser.add_argument("--load-mode", choices=["none", "mmap"], default="mmap")
     args = parser.parse_args()
     photos = args.images.resolve()
@@ -200,7 +251,7 @@ def main():
             del os.environ[key]
     os.environ.update(OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1", HF_HUB_OFFLINE="1",
                       TRANSFORMERS_OFFLINE="1", HF_HUB_DISABLE_TELEMETRY="1", NO_PROXY="127.0.0.1,localhost")
-    out = OUTPUT / ("run-" + uuid4().hex[:12])
+    out = OUTPUT / (("replay-" if args.replay else "run-") + uuid4().hex[:12])
     out.mkdir(parents=True)
     print("QA output", out.relative_to(ROOT), flush=True)
     perf = dict(server=[], ram_samples=[], load_mode=args.load_mode, started_unix_ms=round(time() * 1000),
@@ -210,7 +261,10 @@ def main():
     monitor = threading.Thread(target=monitor_ram, args=(stop, perf["ram_samples"]), daemon=True)
     code = 1
     try:
-        config = preflight(photos)
+        config = preflight(photos, args.pair)
+        if args.replay:
+            config["replay"] = str(args.replay.resolve())
+            perf["note"] = "History replay of genuine reports. No Qwen run or new upload timings."
         with TemporaryDirectory(prefix="bvdi-browser-") as tmp:
             os.environ["BRIDGE_DB_PATH"] = str(Path(tmp) / "qa.sqlite3")
             code = serve(dict(config, out=str(out)), Path(tmp), perf, monitor)
