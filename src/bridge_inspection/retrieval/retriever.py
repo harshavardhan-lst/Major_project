@@ -1,6 +1,7 @@
 """Retrieve attributable sections using validated visual context."""
 
 from .knowledge import DAMAGE_TYPES
+from .scope import PROTOCOLS, applicable
 from .references import EngineeringReference, RetrievalResult
 from .vector import Embedder, TagCatalog, VectorIndex
 from ..vision.severity import SeverityAssessment
@@ -46,6 +47,9 @@ class FaissKnowledgeRetriever:
                 return RetrievalResult("unavailable", "The configured index or query embedding is unavailable.")
         selected, seen = [], set()
         for record, score in candidates:
+            if (record.source_id in PROTOCOLS and not record.review_topic
+                    and not applicable(record.source_id, observation.bridge_component)):
+                continue
             if (score is not None and score < self.min_score) or (record.damage_types and not defects.intersection(record.damage_types)):
                 continue
             key = (record.source_id, record.locator)
