@@ -8,6 +8,7 @@ import type { ComparisonFinding, InspectionSummary } from '../types/api'
 import { displayDate, labelText, safeSourceUrl, shortId } from '../utils/display'
 import { UploadedPreview } from './InspectionResult'
 import { VisualReview, priorityTitle } from '../components/VisualReview'
+import { BvdiReview } from '../components/bvdi/BvdiReview'
 import { CandidateReview } from '../components/CandidateReview'
 import SavedPreview from '../components/SavedPreview'
 
@@ -64,9 +65,9 @@ export function ComparisonResult({ pair }: { pair: [string, string] }) {
   const { inspections, reason, explanation } = result.data
   const synthetic = inspections.some((finding) => finding.run_kind === 'synthetic')
   const title = priorityTitle(result.data)
-  return <>
+  const automated = <>
     <section className="panel content-panel" role="status" aria-label="Inspection comparison">
-      <SectionHeading title={title}>{synthetic ? 'Demonstration' : 'Automated assessment'} · Inspection priority</SectionHeading>
+      <SectionHeading title={title}>{synthetic ? 'Demonstration' : 'Automated observations'} · Provisional inspection priority</SectionHeading>
       {synthetic && <p className="badge is-synthetic">Synthetic demonstration comparison</p>}
       <div className="comparison-grid">{inspections.map((item, i) =>
         <div className="screening-card" key={item.inspection_id}>
@@ -82,8 +83,9 @@ export function ComparisonResult({ pair }: { pair: [string, string] }) {
       <summary>Technical evidence and engineering references</summary>
       <div className="comparison-grid"><Findings finding={inspections[0]} side="A" /><Findings finding={inspections[1]} side="B" /></div>
     </details>
-    <VisualReview key={pair.join(':')} comparison={result.data} />
   </>
+  return synthetic ? <>{automated}<VisualReview comparison={result.data} /></> :
+    <BvdiReview key={pair.join(':')} comparison={result.data}>{automated}</BvdiReview>
 }
 
 export default function CompareInspections() {

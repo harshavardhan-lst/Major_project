@@ -1,4 +1,5 @@
 import type { DashboardStatistics, Health, HistoryFilters, Inspection, InspectionComparison, InspectionPage, KnowledgeStatus, LegacyRecord, ReportFormat, Review, ReviewUpdate, Role, RunKind, SecurityEvent, SessionInfo, SystemInfo, UserProfile } from '../types/api'
+import type { BvdiInputs, BvdiResult, Diagnostics, SavedBvdi } from '../types/bvdi'
 
 let csrfToken: string | undefined
 export const sessionExpired = 'bridge:session-expired'
@@ -80,6 +81,8 @@ export const api = {
   ),
   health: (signal?: AbortSignal) => json<Health>('/health', { signal }),
   system: (signal?: AbortSignal) => json<SystemInfo>('/system/info', { signal }),
+  progress: (key: string, signal: AbortSignal) =>
+    json<{stage: string | null}>('/inspection-progress', { signal, headers: { 'Idempotency-Key': key } }, 3000),
   knowledge: (signal?: AbortSignal) => json<KnowledgeStatus>('/knowledge/status', { signal }),
   page: (limit: number, offset: number, signal?: AbortSignal, filters: HistoryFilters = {}) => {
     const query = new URLSearchParams({ limit: String(limit), offset: String(offset) })
@@ -89,6 +92,12 @@ export const api = {
   statistics: (scope: 'all' | RunKind, signal?: AbortSignal) =>
     json<DashboardStatistics>(scope === 'all' ? '/inspections/statistics' : `/inspections/statistics?run_kind=${scope}`, { signal }),
   inspection: (id: string, signal?: AbortSignal) => json<Inspection>(idPath(id), { signal }),
+  diagnostics: (id: string, signal?: AbortSignal) =>
+    json<Diagnostics>(`${idPath(id)}/diagnostics`, { signal }, 30_000),
+  savedBvdi: (first_id: string, second_id: string, signal?: AbortSignal) =>
+    json<SavedBvdi | null>(`/bvdi?${new URLSearchParams({ first_id, second_id })}`, { signal }),
+  bvdi: (inputs: BvdiInputs, signal?: AbortSignal) =>
+    json<BvdiResult>('/bvdi', { ...payload(inputs), signal }),
   compare: (first_id: string, second_id: string, signal?: AbortSignal) =>
     json<InspectionComparison>(`/inspections/compare?${new URLSearchParams({ first_id, second_id })}`, { signal }),
   reviewComparison: (reviews: unknown[]) => json<InspectionComparison>('/inspections/compare/review', {

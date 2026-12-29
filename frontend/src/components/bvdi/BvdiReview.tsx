@@ -1,0 +1,228 @@
+import { useCallback, useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
+import { useResource } from '../../hooks/useResource'
+import { api, ApiError, errorText } from '../../services/api'
+import type { ComparisonFinding, InspectionComparison } from '../../types/api'
+import { damageClasses, type BvdiInputs, type BvdiResult, type Diagnostics, type Pair, type Photo, type SavedBvdi } from '../../types/bvdi'
+import { displayDate, labelText, shortId } from '../../utils/display'
+import { VisualReview } from '../VisualReview'
+import { ErrorNotice, LoadingBlock, SeverityBadge } from '../ui'
+import { DiagnosticViewer } from './DiagnosticViewer'
+import { description, intervalText, newFinding, Observations } from './Observations'
+import './bvdi.css'
+
+const sides = ['A', 'B'] as const
+const recommendations = {
+  A_FIRST: 'Bridge A — Earlier inspection recommended',
+  B_FIRST: 'Bridge B — Earlier inspection recommended',
+  EQUAL: 'Equivalent visual inspection priority',
+  INSUFFICIENT: 'Insufficient evidence — Engineer review required',
+}
+
+function withoutMasks(report: ComparisonFinding): Diagnostics {
+  const predictions = report.target_review?.predictions
+  return {
+    suggested: damageClasses.filter(name => predictions?.[name] === 'yes' || predictions?.[name] === 'uncertain' ||
+      report.target_review?.unresolved_damage_types?.includes(name)),
+    supported: report.damage_types.filter(name => damageClasses.some(item => item === name)),
+    component: report.bridge_component, location: report.damage_location,
+    diagnostic: null, status: 'diagnostics could not be loaded',
+  }
+}
+
+async function loadReview(reports: Pair<ComparisonFinding>, signal: AbortSignal) {
+  const [first, second, latest] = await Promise.allSettled([
+    api.diagnostics(reports[0].inspection_id, signal),
+    api.diagnostics(reports[1].inspection_id, signal),
+    api.savedBvdi(reports[0].inspection_id, reports[1].inspection_id, signal),
+  ])
+  const missing = (result: PromiseSettledResult<unknown>) =>
+    result.status === 'rejected' && result.reason instanceof ApiError && result.reason.status === 404
+  if (missing(first) && missing(second) && (missing(latest) || (latest.status === 'fulfilled' && !latest.value))) return null
+  if (latest.status === 'rejected' && !missing(latest)) throw latest.reason
+  const saved = latest.status === 'fulfilled' ? latest.value : null
+  if (saved && reports.some((report, i) => report.inspection_id !== saved.inputs.photos[i].inspection_id)) {
+    throw new Error('The saved review does not match the selected inspection order.')
+  }
+  const diagnostics: Pair<Diagnostics> = [
+    first.status === 'fulfilled' ? first.value : withoutMasks(reports[0]),
+    second.status === 'fulfilled' ? second.value : withoutMasks(reports[1]),
+  ]
+  return { diagnostics, saved }
+}
+
+type Props = { comparison: InspectionComparison; children: ReactNode }
+
+export function BvdiReview({ comparison, children }: Props) {
+  const load = useCallback((signal: AbortSignal) => loadReview(comparison.inspections, signal), [comparison])
+  const review = useResource(load)
+  if (review.loading) return <><LoadingBlock label="Loading candidate regions and saved review" />{children}</>
+  if (review.error) return <><ErrorNotice message={`BVDI review unavailable. ${review.error}`} retry={review.retry} />{children}</>
+  if (!review.data) return <>{children}<VisualReview comparison={comparison} /></>
+  return <Workspace comparison={comparison} {...review.data}>{children}</Workspace>
+}
+
+function initialize(reports: Pair<ComparisonFinding>, diagnostics: Pair<Diagnostics>, saved: SavedBvdi | null) {
+  function photo(i: number): Photo {
+    const previous = saved?.inputs.photos[i]
+    const { suggested, supported } = diagnostics[i]
+    const missing = damageClasses.filter(name => (suggested.includes(name) || supported.includes(name)) &&
+      !previous?.findings.some(item => item.damage === name))
+    if (previous && !missing.length) return previous
+    return {
+      inspection_id: reports[i].inspection_id, visibility: previous?.visibility ?? 'unknown',
+      findings: [
+        ...(previous?.findings ?? []).map(item => ({ ...item, confirmed: false })),
+        ...missing.map(name => newFinding(sides[i], name)),
+      ],
+    }
+  }
+  const photos: Pair<Photo> = [photo(0), photo(1)]
+  const restored = saved && photos.every((item, i) => item === saved.inputs.photos[i]) ? saved : null
+  const inputs: BvdiInputs = { photos, comparable: restored?.inputs.comparable ?? false,
+    confirmed: restored?.inputs.confirmed ?? false, save: false }
+  return { inputs, restored }
+}
+
+function Workspace({ comparison, diagnostics, saved, children }: Props & {
+  diagnostics: Pair<Diagnostics>; saved: SavedBvdi | null
+}) {
+  const reports = comparison.inspections
+  const [initial] = useState(() => initialize(reports, diagnostics, saved))
+  const [inputs, setInputs] = useState(initial.inputs)
+  const [stored, setStored] = useState<BvdiResult | null>(initial.restored)
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState('')
+  const { photos, comparable, confirmed } = inputs
+  const reviewed = photos.every(photo => photo.findings.every(item => item.confirmed))
+
+  // Key the response to the exact inputs. A changed observation hides the old result
+  // immediately, even while the next request is still waiting for typing to stop.
+  const calculate = useCallback(async (signal: AbortSignal) => {
+    if (stored) return stored
+    await new Promise<void>(resolve => {
+      const timer = window.setTimeout(resolve, 220)
+      signal.addEventListener('abort', () => { window.clearTimeout(timer); resolve() }, { once: true })
+    })
+    signal.throwIfAborted()
+    return api.bvdi(inputs, signal)
+  }, [inputs, stored])
+  const preview = useResource(calculate)
+  const result = stored ?? preview.data
+
+  function edit(change: Partial<BvdiInputs>) {
+    setStored(null)
+    setSaveError('')
+    setInputs({ ...inputs, confirmed: false, ...change })
+  }
+
+  async function save() {
+    if (!result || !confirmed || !reviewed || saving || stored) return
+    setSaving(true)
+    setSaveError('')
+    try {
+      const response = await api.bvdi({ ...inputs, save: true })
+      if (!response.saved) throw new Error('The assessment was not saved. Try again.')
+      setStored(response)
+    } catch (error) { setSaveError(errorText(error)) }
+    finally { setSaving(false) }
+  }
+
+  const status = stored ? 'Saved review' : confirmed ? 'Confirmed · Unsaved' : 'Awaiting engineering confirmation'
+  const eligible = reviewed && comparable && confirmed
+  return <section className="bv-review page-stack" aria-label="Engineer-assisted BVDI assessment">
+    <header className="bv-row">
+      <div><h2>Engineer-assisted BVDI assessment</h2>
+        <p>Bridge Visual Damage Index · Provisional research rubric for visual inspection</p></div>
+      <strong className="bv-status">{status}</strong>
+    </header>
+    {saved && !initial.restored && <p className="bv-note">New suggestions need review. Prior confirmations have been cleared for the affected photo.</p>}
+    <div className="comparison-grid">
+      {reports.map((report, i) => {
+        const info = diagnostics[i]
+        const assessment = result?.photos[i]
+        return <article key={report.inspection_id} className="panel content-panel bv-photo" aria-label={`Bridge ${sides[i]}`}>
+          <header className="bv-row"><h3>Bridge {sides[i]}</h3>
+            <Link to={`/inspections/${report.inspection_id}`}>{report.image_filename ?? shortId(report.inspection_id)}</Link>
+          </header>
+          <DiagnosticViewer id={report.inspection_id} side={sides[i]} info={info} />
+          <div className="bv-auto">
+            <div className="bv-row"><strong>Automated observations</strong><SeverityBadge level={report.level} /></div>
+            <p>AI suggestions · {Array.from(new Set([...info.suggested, ...info.supported])).map(labelText).join(', ') || 'None recorded'}</p>
+            {(info.component || info.location) && <p>Model location · {[info.component, info.location].filter(Boolean).join(' · ')}</p>}
+          </div>
+          <div className="bv-row"><strong>Provisional severity</strong>
+            {assessment ? <SeverityBadge level={assessment.grade} /> : 'Pending'}</div>
+          <p>Severity interval · {intervalText(assessment?.interval)}</p>
+          <p>{!photos[i].findings.length ? 'No findings entered' :
+            photos[i].findings.every(item => item.confirmed) ? 'Observations reviewed' : 'Review pending'}
+            {assessment && (assessment.missing.length ? ' · Missing ' + assessment.missing.join(', ') : ' · Evidence complete')}</p>
+        </article>
+      })}
+    </div>
+    <details className="panel content-panel bv-automated">
+      <summary>Automated observations and engineering references</summary>
+      <div className="page-stack">{children}</div>
+    </details>
+    <div><h2>Guided engineering confirmation</h2>
+      <p>Check each photo independently. Localized means one area, distributed means separate areas and widespread means much of the visible surface. Leave unclear details unknown.</p></div>
+    <fieldset className="comparison-grid" disabled={saving}>
+      {photos.map((photo, i) => <Observations key={photo.inspection_id} photo={photo} side={sides[i]} report={reports[i]}
+        info={diagnostics[i]} confirmed={confirmed} result={result?.photos[i]}
+        update={next => edit({ photos: i === 0 ? [next, photos[1]] : [photos[0], next] })} />)}
+    </fieldset>
+    <section className="panel content-panel bv-results">
+      <h2>Provisional BVDI results</h2>
+      <fieldset className="bv-checks" disabled={saving}>
+        <label className="confirm-observations"><input type="checkbox" checked={comparable}
+          onChange={event => edit({ comparable: event.target.checked })} />These views are comparable.</label>
+        <label className="confirm-observations"><input type="checkbox" checked={confirmed} disabled={!reviewed}
+          onChange={event => edit({ confirmed: event.target.checked })} />I confirm this assessment and its limitations.</label>
+        {!reviewed && <p>Review the observations for each bridge before confirming the assessment.</p>}
+      </fieldset>
+      {preview.error && <ErrorNotice message={preview.error} retry={preview.retry} />}
+      <div role="status" aria-label="Comparative recommendation">
+        {!result && preview.loading && <p>Calculating BVDI…</p>}
+        {result && <>
+          <div className="comparison-grid">
+            {result.photos.map((photo, i) => <div className="bv-grade bv-row" key={sides[i]}>
+              <strong>Bridge {sides[i]}</strong><SeverityBadge level={photo.grade} />
+              <span>Interval · {intervalText(photo.interval)}</span>
+            </div>)}
+          </div>
+          <h3>{recommendations[eligible ? result.priority : 'INSUFFICIENT']}</h3>
+          {(eligible || result.priority === 'INSUFFICIENT') && <div className="priority-lines">
+            {result.explanation.map((line, i) => <p key={i}>{line}</p>)}
+          </div>}
+          {stored && <p><strong>Reviewed assessment saved</strong> · {displayDate(stored.reviewed_at)}</p>}
+        </>}
+      </div>
+      <p>Visual estimates cannot establish structural safety. Inspection order and maintenance decisions require human inspector approval.</p>
+      {result && <details className="bv-details">
+        <summary>Technical evidence and BVDI rules</summary>
+        <p>Completion-Interval Severity Assessment · {result.version}</p>
+        <p>{result.rules.join(' · ')}</p>
+        <div className="comparison-grid">{photos.map((photo, i) => <div key={photo.inspection_id}>
+          <strong>Bridge {sides[i]} · {labelText(photo.visibility)} visibility</strong>
+          {photo.findings.map(item => {
+            const finding = result.photos[i].findings.find(row => row.id === item.id)
+            return <p key={item.id}>{description(item)} · {confirmed && item.confirmed
+              ? 'Confirmed · ' + intervalText(finding?.interval)
+              : 'Unconfirmed · Preview interval ' + intervalText(finding?.preview_interval)}</p>
+          })}
+          <p>Missing evidence · {result.photos[i].missing.join(', ') || 'None'}</p>
+        </div>)}</div>
+        <p>Model suggestions and retrieved references are available under Automated observations. Masks cannot measure depth, crack width or material loss.</p>
+      </details>}
+      {saveError && <ErrorNotice message={saveError} />}
+      <div className="inline-actions bv-actions">
+        <button className="btn btn-primary" disabled={saving || !!stored || !confirmed || !reviewed || !result}
+          onClick={() => void save()}>{saving ? 'Saving…' : 'Save reviewed assessment'}</button>
+        <Link className="btn btn-secondary" to="/inspections">Open inspection history</Link>
+        <Link className="btn btn-secondary" to="/inspections/new">Start new inspection</Link>
+        <button className="btn btn-secondary" disabled={!result} onClick={() => window.print()}>Print report</button>
+      </div>
+      <p>Saving keeps the automated reports unchanged. To reopen a saved review, compare the same inspections in the same order.</p>
+    </section>
+  </section>
+}

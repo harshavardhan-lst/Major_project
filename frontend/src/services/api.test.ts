@@ -4,6 +4,33 @@ import { defaultUploadLimits, inspectFile } from '../utils/imageUpload'
 
 afterEach(() => { vi.unstubAllGlobals(); setCsrfToken() })
 
+it('keeps BVDI requests same-origin, preserves pair order and uses CSRF for previews and saves', async () => {
+  const fetcher = vi.fn().mockImplementation(async () => new Response('null'))
+  vi.stubGlobal('fetch', fetcher)
+  setCsrfToken('synthetic-review-token')
+  await api.diagnostics('synthetic-a')
+  await api.savedBvdi('synthetic-b', 'synthetic-a')
+  for (const save of [false, true]) {
+    await api.bvdi({
+      photos: [
+        { inspection_id: 'synthetic-b', visibility: 'unknown', findings: [] },
+        { inspection_id: 'synthetic-a', visibility: 'limited', findings: [] },
+      ],
+      confirmed: save, comparable: false, save,
+    })
+  }
+  expect(fetcher.mock.calls.map(([url]) => url)).toEqual([
+    '/api/inspections/synthetic-a/diagnostics', '/api/bvdi?first_id=synthetic-b&second_id=synthetic-a',
+    '/api/bvdi', '/api/bvdi',
+  ])
+  for (const [, init] of fetcher.mock.calls) expect(init.credentials).toBe('same-origin')
+  fetcher.mock.calls.slice(2).forEach(([, init], index) => {
+    expect(init.method).toBe('POST')
+    expect(init.headers.get('X-CSRF-Token')).toBe('synthetic-review-token')
+    expect(JSON.parse(init.body)).toMatchObject({ save: index === 1, confirmed: index === 1 })
+  })
+})
+
 it('sends one multipart file and preserves an unavailable service error', async () => {
   const fetcher = vi.fn().mockResolvedValue(new Response(
     JSON.stringify({ error: { code: 'inference_unavailable', message: 'Inference unavailable.' } }), { status: 503 },

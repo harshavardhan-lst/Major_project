@@ -1,6 +1,6 @@
 import { ArrowRight, Camera, FileImage, FlaskConical, ImagePlus, Info, RotateCcw, ShieldCheck, Trash2, UploadCloud } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { BusyLabel, ErrorNotice, PageHeading, SectionHeading } from '../components/ui'
 import { useSystem } from '../hooks/useSystem'
 import LocalPair from './LocalPair'
@@ -15,6 +15,7 @@ export default function NewInspection() {
   const system = useSystem()
   const { setPreview } = useInspectionPreview()
   const navigate = useNavigate()
+  const location = useLocation()
   const input = useRef<HTMLInputElement>(null)
   const selectionVersion = useRef(0)
   const requestInFlight = useRef<AbortController | null>(null)
@@ -106,7 +107,7 @@ export default function NewInspection() {
 
   if (!system.info && system.loading) return <BusyLabel>Checking inspection mode…</BusyLabel>
   if (system.info?.inference_mode === 'local_cpu_validation') {
-    return <LocalPair info={system.info} available={inferenceAvailable} />
+    return <LocalPair key={location.key} info={system.info} available={inferenceAvailable} />
   }
 
   return <div className="page-stack">

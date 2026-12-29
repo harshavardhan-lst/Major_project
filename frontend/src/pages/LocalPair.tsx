@@ -117,7 +117,14 @@ export default function LocalPair({ info, available }: { info: SystemInfo; avail
         setMemory(updated.local_memory)
         if (updated.local_memory?.can_start === false) return
         setStage(side === 'A' ? 'Analyzing image A' : 'Analyzing image B')
+        const polling = new AbortController()
+        const timer = window.setInterval(() => {
+          void api.progress(photo.key, polling.signal).then(({ stage }) => {
+            if (stage && !polling.signal.aborted) setStage('Image ' + side + ' · ' + stage)
+          }).catch(() => { /* A progress outage must not interrupt the upload. */ })
+        }, 1000)
         const { report } = await api.create(photo.file, controller.signal, photo.key, info.inspection_timeout_seconds)
+          .finally(() => { window.clearInterval(timer); polling.abort() })
         if (controller.signal.aborted) return
         if (report.run_kind !== 'model' || report.inference_mode !== 'local_cpu_validation')
           throw new Error('The service changed inference mode. Refresh before continuing.')

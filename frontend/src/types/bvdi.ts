@@ -1,0 +1,80 @@
+import type { Severity } from './api'
+
+export const damageClasses = ['crack', 'corrosion', 'spalling', 'exposed_reinforcement'] as const
+export type Damage = typeof damageClasses[number]
+export type Pair<T> = [T, T]
+export type Interval = Pair<string> | null
+
+export interface Mask {
+  mask: string
+  pixels: number
+  fraction: number
+  supported: boolean
+  components: number
+  largest_share: number | null
+  dispersion: number | null
+  skeleton?: { pixels: number; endpoint_pixels: number } | null
+}
+
+export interface Diagnostics {
+  suggested: string[]
+  supported: string[]
+  component: string | null
+  location: string | null
+  view_quality?: 'clear' | 'limited' | 'uncertain' | null
+  status: string
+  diagnostic: null | {
+    width: number
+    height: number
+    classes: Partial<Record<Damage, Mask>>
+    union_pixels: number
+    frame_fraction: number
+    shared_pixels: number
+    triple_pixels: number
+    component_coverage: number | null
+    pairwise_overlap?: { classes: string[]; intersection_pixels: number; iou: number | null }[]
+  }
+}
+
+export interface Finding {
+  id: string
+  damage: Damage
+  presence: 'present' | 'absent' | 'unresolved'
+  extent: 1 | 2 | 3 | null
+  effect: 1 | 2 | null
+  location: string
+  contradictory: boolean
+  confirmed: boolean
+}
+
+export interface Photo {
+  inspection_id: string
+  visibility: 'adequate' | 'limited' | 'poor' | 'unknown'
+  findings: Finding[]
+}
+
+export interface BvdiInputs {
+  photos: Pair<Photo>
+  comparable: boolean
+  confirmed: boolean
+  save: boolean
+}
+
+export interface PhotoResult {
+  grade: Severity
+  interval: Interval
+  missing: string[]
+  findings: { id: string; damage: Damage; interval: Interval; preview_interval: Interval }[]
+}
+
+export interface BvdiResult {
+  version: string
+  photos: Pair<PhotoResult>
+  priority: 'A_FIRST' | 'B_FIRST' | 'EQUAL' | 'INSUFFICIENT'
+  explanation: string[]
+  rules: string[]
+  saved: boolean
+  reviewed_at: string | null
+}
+
+export type SavedBvdi = BvdiResult & { inputs: BvdiInputs }
