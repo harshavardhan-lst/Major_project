@@ -4,6 +4,23 @@
 
 ## Academic demonstration
 
+**Current review build** · [Evidence-based inspection order, architecture and source mapping](docs/engineering/evidence-priority.md)
+
+On the prepared Windows workstation, start the built site from the project root.
+
+```powershell
+npm.cmd --prefix frontend run build
+if ($LASTEXITCODE) { throw 'Frontend build failed' }
+.\.venv\Scripts\python.exe -m backend.local_validation
+```
+
+Open [the engineer login](http://127.0.0.1:8000/login). Choose **New inspection** and upload two different photographs.
+The BVDI workspace displays a three-sentence preliminary comparison, diagnostic masks and field checks.
+An optional draft copies screened suggestions without confirming them. Explicitly verify comparable views.
+An earlier review can be suggested only when the supported ranges cannot reverse or tie and all other
+comparison gates pass. Matching complete reviewed grades can give comparable priority. Uncertainty remains
+visible. An engineer makes the decision.
+
 [Launch on Windows](#run-the-local-validation-website) · [Deployment and demo checklist](docs/engineering/portal-deployment.md) · [Completion report](docs/engineering/completion.md) · [Visual screening criteria](docs/engineering/visual-screening.md)
 
 Sign in as an approved engineer, open **New inspection**, and select two different photos. The portal saves an automated report per successful upload. Compare the pair immediately or open **Compare inspections** from history. Comparison returns three sentences and one outcome — review Bridge 1 first, review Bridge 2 first, equal visual priority, or insufficient evidence.
@@ -12,7 +29,7 @@ Sign in as an approved engineer, open **New inspection**, and select two differe
 | --- | --- |
 | Automated assessment | Qwen findings and provisional rule-based grades. Open technical evidence for limitations and retrieved guidance. |
 | Unresolved | Leave unknown fields uncertain. Missing evidence never means low severity. |
-| Engineer-Assisted Assessment | A separate temporary calculation using observations confirmed by the signed-in engineer. Editing a field clears that bridge's confirmation. Original reports remain unchanged. |
+| Engineer-Assisted Assessment | A separate BVDI calculation with explicit confirmation and optional saved revisions. Editing observations clears confirmation. Original reports remain unchanged. |
 
 ## Project status
 
@@ -28,13 +45,13 @@ Sign in as an approved engineer, open **New inspection**, and select two differe
 
 ### Validation and limitations
 
-The live website uses **Qwen**. The preserved Qwen + raw SegFormer pipeline cross-checks candidate locations offline. On 40 additional photographs it achieved 84.4% image/class precision and 64.4% recall, but pooled mask IoU was 37.4%. Masks cannot establish reliable damage dimensions, grade or priority. This is a separate evaluation from the portal results below.
+The live website uses **Qwen** with diagnostic SegFormer overlays where available. The earlier offline Qwen + raw SegFormer experiment on 40 additional photographs recorded 84.4% image/class precision and 64.4% recall, but pooled mask IoU was 37.4%. Masks cannot establish reliable damage dimensions, grade or priority. This is a separate evaluation from the portal results below.
 
 On 22 December 2026 the guarded worker completed 40 fresh dacl10k photos with 155 known class decisions. Final reports had 20 true positives, 4 false positives and 36 misses including abstentions. Precision was **83.33%**, recall **35.71%** and F1 **50.00%**. Median warm inspection time was 30.70 seconds. One paging interruption required automatic resume. All 40 severity assessments were **Uncertain**. No independent engineering severity grades or priority decisions were available to measure agreement.
 
 Chromium verified fresh two-photo uploads in both orders on 24 December 2026. The comparisons took 95.91 and 93.44 seconds, including model startup and safeguards. The same photo retained its findings, references and Uncertain grade in either position. Both comparisons requested review. Reports persisted through logout and sign-in. One earlier attempt stopped under paging pressure. See the [completion report](docs/engineering/completion.md) for resource measurements and local screenshot locations.
 
-For supported findings, open **Engineer-Assisted Assessment** below the comparison. Check the original photographs independently before selecting position, spread and material effects. Leave unclear observations uncertain. Confirm only if every indication is resolved and the view is adequate. Editing a selection clears confirmation for that bridge. Choose **Compare engineer observations** to apply the provisional rubric. The result is temporary and leaves saved automated reports and notes unchanged.
+For supported findings, use **Guided engineering confirmation**. Check the original photographs independently before selecting position, spread and material effects. Leave unclear observations unknown. Confirm only the review actually performed. **Save reviewed assessment** records a separate revision. Reopen the same ordered pair from history to see it.
 
 Reliable automated severity and fully automated inspection priority remain open requirements. Neither screening mode establishes structural safety.
 
