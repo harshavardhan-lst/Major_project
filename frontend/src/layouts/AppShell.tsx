@@ -1,5 +1,5 @@
 import { Activity, BookOpen, ChevronRight, ClipboardList, FlaskConical, Info, Landmark, LayoutDashboard, LogOut, Menu, Plus, Scale, ShieldCheck, UserRound, X } from 'lucide-react'
-import { Suspense, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom'
 import { useResource } from '../hooks/useResource'
 import { useAuth } from '../hooks/useAuth'
@@ -26,6 +26,20 @@ export default function AppShell() {
     { to: '/account', label: 'Your account', icon: UserRound },
   ]
   const [menuOpen, setMenuOpen] = useState(false)
+  const sidebar = useRef<HTMLElement>(null)
+  const toggle = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (!menuOpen) return
+    sidebar.current?.querySelector<HTMLAnchorElement>('nav a')?.focus()
+    function escape(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setMenuOpen(false)
+        toggle.current?.focus()
+      }
+    }
+    document.addEventListener('keydown', escape)
+    return () => document.removeEventListener('keydown', escape)
+  }, [menuOpen])
   const [preview, setPreview] = useState<{ id: string; file: File }>()
   const info = useSystemInfo()
   const health = useResource(api.health)
@@ -43,7 +57,7 @@ export default function AppShell() {
     <a className="skip-link" href="#main-content">Skip to content</a>
     <div className="app-shell">
       {menuOpen && <button type="button" className="mobile-backdrop" aria-label="Close navigation" onClick={() => setMenuOpen(false)} />}
-      <aside className={`sidebar ${menuOpen ? 'sidebar-open' : ''}`} id="sidebar">
+      <aside ref={sidebar} className={`sidebar ${menuOpen ? 'sidebar-open' : ''}`} id="sidebar">
         <Link to={home} className="brand" onClick={() => setMenuOpen(false)}>
           <span className="brand-icon"><Landmark size={24} strokeWidth={2} /></span>
           <span><span className="brand-name">BridgeInspect <span>AI</span></span><span className="brand-subtitle">Engineering workspace</span></span>
@@ -64,7 +78,7 @@ export default function AppShell() {
       <div className="shell-body">
         <header className="topbar">
           <div className="topbar-left">
-            <button className="icon-btn mobile-toggle" type="button" aria-label={menuOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={menuOpen} aria-controls="sidebar" onClick={() => setMenuOpen((open) => !open)}>
+            <button ref={toggle} className="icon-btn mobile-toggle" type="button" aria-label={menuOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={menuOpen} aria-controls="sidebar" onClick={() => setMenuOpen((open) => !open)}>
               {menuOpen ? <X size={21} /> : <Menu size={21} />}
             </button>
             <div className="breadcrumbs"><span>Workspace</span><ChevronRight size={15} /><strong>{current}</strong></div>

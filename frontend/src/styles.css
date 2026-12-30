@@ -287,11 +287,11 @@ svg { flex-shrink: 0; }
 .about-card h2 { margin-top: 5px; font-weight: 730; }
 .photo-credit a { text-decoration: underline; }
 
-@media (max-width: 1180px) {
+@variant max-large {
   .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .metric { min-height: 83px; }
 }
-@media (max-width: 910px) {
+@variant max-large {
   .sidebar { width: 216px; padding-inline: 13px; }
   .shell-body { margin-left: 216px; }
   .topbar, .main-content { padding-inline: 18px; }
@@ -300,7 +300,7 @@ svg { flex-shrink: 0; }
   .reference-grid, .category-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .summary-body { grid-template-columns: minmax(0, 1fr); }
 }
-@media (max-width: 680px) {
+@variant max-medium {
   .shell-body { margin-left: 0; }
   .sidebar { width: min(265px, 82vw); transform: translateX(-100%); visibility: hidden; }
   .sidebar-open { transform: none; visibility: visible; }
@@ -361,7 +361,7 @@ svg { flex-shrink: 0; }
 .account-divider { display: flex; gap: .8rem; align-items: center; color: #53657a; font-size: .85rem; }
 .account-divider::before, .account-divider::after { content: ""; flex: 1; height: 1px; background: #d7e1ee; }
 .account-feedback { border-radius: .55rem; padding: .75rem; background: #edf4fc; color: #254667; }
-@media (max-width: 710px) {
+@variant max-medium {
   .account-layout { grid-template-columns: minmax(0, 1fr); max-width: 30rem; }
   .account-image { display: none; }
 }
@@ -423,14 +423,14 @@ svg { flex-shrink: 0; }
 .photo-drop:focus-within,.photo-drop.is-dragging { outline:2px solid var(--ink); outline-offset:2px; background:#edf2f4; }
 .photo-drop:has(input:disabled) { cursor:wait; }
 .comparison-grid > .panel { border-top:3px solid #8095a2; }
-@media(max-width:710px) {
+@variant max-medium {
   .portal-hero,.portal-capabilities { grid-template-columns:minmax(0,1fr); }
   .portal-photo img { height:220px; min-height:0; }
   .account-image { min-height:110px; padding:13px; background-position:center 40%; }
   .portal-nav { min-height:68px; }
   .dashboard-hero { background-image:linear-gradient(90deg,#fff 5%,#fffffff2 60%,#ffffffbd),url('/bridge-viaduct.webp'); }
 }
-@media(max-width:375px) { .portal-nav { flex-wrap:wrap; gap:8px; padding-block:10px; } }
+@variant max-small { .portal-nav { flex-wrap:wrap; gap:8px; padding-block:10px; } }
 .portal-intro { position:relative; isolation:isolate; overflow:hidden; }
 .portal-intro::after { content:""; position:absolute; pointer-events:none; z-index:-1; right:-6%; bottom:-3%; width:66%; height:24%; opacity:.14; background:url('./assets/viaduct-elevation.svg') right bottom / contain no-repeat; }
 .account-screen:has(.auth-panel) { background:#f5f6f8; }
@@ -479,7 +479,14 @@ details.content-panel[open] > summary { margin-bottom: 14px; }
   .distribution-table :is(td,th) { padding:8px; border-bottom:1px solid var(--border); }
   .table-actions { flex-wrap:wrap; }
   .data-table { min-width:0; }
-  .data-table th { white-space:normal; }
+  .data-table th, .data-table .badge, .table-actions .btn, .table-actions .text-link { white-space:normal; }
+  .data-table .badge { max-width:100%; }
+  .table-actions .btn { padding-inline:6px; }
+  label:has(input[type=checkbox],input[type=radio]) { display:flex; align-items:center; }
+  @variant max-large {
+    .data-table :is(td,th) { padding-inline:4px; }
+    .data-table .record-cell { flex-wrap:wrap; }
+  }
   .data-table :is(td,th) { padding:7px; }
   .portal-intro h1 span { color:#aa5100; }
   @variant max-small {
