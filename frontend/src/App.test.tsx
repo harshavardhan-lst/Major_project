@@ -89,6 +89,16 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
 describe('inspection workspace', () => {
+  it.each([390, 1280])('mounts the engineer routes at %i px', async width => {
+    vi.stubGlobal('innerWidth', width)
+    history([row])
+    for (const path of ['/', '/inspections/new', '/inspections', '/inspections/' + fixtureId, '/compare', '/account', '/knowledge', '/about']) {
+      const view = open(path)
+      await waitFor(() => expect(view.container.querySelector('main h1')).toBeTruthy())
+      view.unmount()
+    }
+  }, 15000)
+
   it('keeps trained damage checks visible when visual evidence and severity are uncertain', async () => {
     vi.spyOn(api, 'inspection').mockResolvedValue({
       ...fixture, report: { ...fixture.report, run_kind: 'model', inference_mode: 'remote_finetuned',
@@ -396,6 +406,21 @@ describe('inspection workspace', () => {
     complete(fixture)
     expect(await screen.findByRole('heading', { name: 'Inspection report' })).toBeTruthy()
     expect(screen.getByRole('img', { name: 'Uploaded bridge image' }).getAttribute('src')).toBe('blob:fixture')
+  })
+
+  it('checks history on return without uploading again or guessing the saved report', async () => {
+    const marker = 'inspection-pending-' + session.user.user_id
+    const create = vi.spyOn(api, 'create')
+    sessionStorage.setItem(marker, 'interrupted')
+    try {
+      history([row])
+      open('/inspections/new')
+      expect(await screen.findByRole('heading', { name: /Check recent reports/ })).toBeTruthy()
+      expect((await screen.findByRole('link', { name: /10000000/ })).getAttribute('href')).toBe('/inspections/' + fixtureId)
+      expect(create).not.toHaveBeenCalled()
+    } finally {
+      sessionStorage.removeItem(marker)
+    }
   })
 
   it('cancels the browser wait and retries the same selection with its original key', async () => {

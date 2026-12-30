@@ -16,6 +16,11 @@ export function useSubmission() {
   async function submit(file: File, signal: AbortSignal, key: string, timeout: number | undefined,
                         show: (stage: string) => void) {
     try { sessionStorage.setItem(marker, key) } catch { /* storage may be blocked */ }
+    function clearMarker() {
+      try {
+        if (sessionStorage.getItem(marker) === key) sessionStorage.removeItem(marker)
+      } catch { /* Continue without storage. */ }
+    }
     const polling = new AbortController()
     let timer: number
     async function poll() {
@@ -28,13 +33,14 @@ export function useSubmission() {
     timer = window.setTimeout(poll, 1000)
     try {
       const inspection = await api.create(file, signal, key, timeout)
-      try {
-        if (sessionStorage.getItem(marker) === key) sessionStorage.removeItem(marker)
-      } catch { /* Continue without storage. */ }
+      clearMarker()
       setCheck(false)
       return inspection
     } catch (error) {
-      if (signal.aborted || (error instanceof ApiError && ['network_error', 'timeout', 'inspection_in_progress', 'inspection_timeout'].includes(error.code))) setCheck(true)
+      const unresolved = signal.aborted || !(error instanceof ApiError) || !error.status ||
+        error.status >= 500 || error.code === 'inspection_in_progress'
+      if (!unresolved) clearMarker()
+      setCheck(unresolved)
       throw error
     } finally {
       clearTimeout(timer)
