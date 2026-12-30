@@ -88,21 +88,6 @@ function unconfirmed(body) {
       photo.findings.every(f => f.confirmed === false && f.presence === 'unresolved' &&
         f.extent === null && f.effect === null && f.contradictory === false))
 }
-function screenedDraft(body) {
-  const first = results.provisional.AB
-  if (!first || results.stage !== 'Evidence to source mapping and draft') return false
-  const expected = structuredClone(first.inputs)
-  expected.photos.forEach((photo, i) => {
-    for (const f of photo.findings) {
-      const row = first.result.preliminary.cards[i].rows.find(r => r.damage === f.damage)
-      if (!row?.screened || row.conflict) continue
-      Object.assign(f, { presence: 'present', location: row.location || '',
-        extent: ['localized','distributed','widespread'].indexOf(row.extent) + 1 || null,
-        effect: ['superficial','pronounced'].indexOf(row.effect) + 1 || null })
-    }
-  })
-  return unconfirmed(first.inputs) && same(body, expected)
-}
 async function watch(context) {
   const started = new WeakMap()
   page.on('request', request => started.set(request, performance.now()))
@@ -120,7 +105,7 @@ async function watch(context) {
     }
     if (method === 'POST' && endpoint === '/api/bvdi') {
       try { allowed = !!request.headers()['x-csrf-token'] &&
-        (unconfirmed(request.postDataJSON()) || screenedDraft(request.postDataJSON())) }
+        unconfirmed(request.postDataJSON()) }
       catch { allowed = false }
     }
     if (url.origin !== origin || !allowed) {
@@ -372,11 +357,13 @@ async function provisional(order, ids, offset) {
     const missing = damages.filter(name => !expected.includes(name))
     const options = await fields.getByLabel(/Add missed finding/).locator('option').evaluateAll(rows =>
       rows.map(opt => opt.value).filter(Boolean))
-    check(order + ' unresolved findings ' + i,
+    const prepared = preliminary.cards[i].rows.filter(r => r.screened && !r.conflict).map(r => r.damage)
+    check(order + ' unconfirmed findings ' + i,
       same(inputs.photos[i].findings.map(f => f.damage).sort(), expected) &&
       await fields.locator('.bv-row select').inputValue() === 'unknown' &&
       await fields.locator('.bv-finding button[aria-pressed=true]').count() === expected.length &&
-      await fields.getByRole('button', { name: 'Unresolved', pressed: true }).count() === expected.length &&
+      await fields.locator('.bv-finding button[aria-pressed=true]').filter({ hasText: /^Unresolved$/ }).count() === expected.length - prepared.length &&
+      await fields.locator('.bv-finding button[aria-pressed=true]').filter({ hasText: /^Present$/ }).count() === prepared.length &&
       await fields.locator('input:checked').count() === 0 && (!missing.length || same(options.sort(), missing.sort())))
   }
   if (order === 'BA') {
@@ -494,7 +481,13 @@ async function inspectForward(ids) {
   await page.locator('.bv-order').evaluate(el => el.scrollIntoView({block:'start',behavior:'instant'}))
   await page.screenshot({path: path.join(out,'08-review.png'), animations:'disabled'})
   results.screenshots.push('08-review.png')
-  // Check the untouched order before testing the optional unconfirmed draft.
+  // Export the same comparison that the portal prints, without editing any observation.
+  await attempt('Printable assessment', async () => {
+    const pdf = await page.pdf({ path: path.join(out,'BridgeInspect_Report.pdf'), format: 'A4',
+      printBackground: true, displayHeaderFooter: true, headerTemplate: '<span></span>',
+      footerTemplate: '<div style="width:100%;text-align:center;font-size:9px">BridgeInspect AI &nbsp; / &nbsp; Provisional &nbsp; / &nbsp; Engineer review required &nbsp; / &nbsp; <span class="pageNumber"></span></div>' })
+    check('PDF generated', pdf.length > 10000 && pdf.subarray(0,4).toString() === '%PDF')
+  })
   await attempt('Responsive preliminary comparison', async () => {
     const lines = page.locator('.bv-order li')
     const expected = results.provisional.AB.result.preliminary.explanation
@@ -537,7 +530,6 @@ async function inspectForward(ids) {
     await shot('08-evidence')
     const count = results.provisional.AB.result.preliminary.cards.flatMap(c => c.rows).filter(r => r.screened && !r.conflict).length
     if (count) {
-      await button('Use screened findings as a draft').click()
       check('draft has no confirmations', await page.locator('.bv-review input:checked:not(.bv-legend input)').count() === 0 &&
         await page.locator('.bv-finding button[aria-pressed=true]').filter({ hasText: /^Present$/ }).count() === count)
       await page.locator('.bv-order').waitFor()
@@ -577,6 +569,12 @@ async function history(ids) {
     await page.getByAltText('Saved bridge inspection photograph').evaluate(img => img.decode())
     const saved = await (await get(inspection(id))).json()
     check('unaltered saved report ' + i, same(results.reports[i], saved.report))
+    const downloading = page.waitForEvent('download')
+    await button('Download JSON report').click()
+    const download = await downloading
+    const exported = JSON.parse(fs.readFileSync(await download.path(), 'utf8'))
+    delete exported.engineer_review
+    check('authenticated JSON download ' + i, same(saved.report, exported))
     await shot('15-report-' + 'AB'[i])
     await navigate('Inspection history')
   }
