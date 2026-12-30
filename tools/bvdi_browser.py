@@ -252,6 +252,8 @@ def main():
     parser.add_argument("--pair", nargs=2, default=["crack_1.jpg", "spalling_1.jpg"])
     parser.add_argument("--replay", type=Path, help="Existing genuine browser JSON for history-only checks")
     parser.add_argument("--load-mode", choices=["none", "mmap"], default="mmap")
+    parser.add_argument("--private-output", action="store_true",
+                        help="Keep live QA writes in the local user profile, outside a synced checkout.")
     args = parser.parse_args()
     photos = args.images.resolve()
     os.chdir(ROOT)
@@ -262,9 +264,10 @@ def main():
             del os.environ[key]
     os.environ.update(OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1", HF_HUB_OFFLINE="1",
                       TRANSFORMERS_OFFLINE="1", HF_HUB_DISABLE_TELEMETRY="1", NO_PROXY="127.0.0.1,localhost")
-    out = OUTPUT / (("replay-" if args.replay else "run-") + uuid4().hex[:12])
+    destination = Path.home() / ".bridgeinspect-private" / "browser-qa" if args.private_output else OUTPUT
+    out = destination / (("replay-" if args.replay else "run-") + uuid4().hex[:12])
     out.mkdir(parents=True)
-    print("QA output", out.relative_to(ROOT), flush=True)
+    print("QA output", out.relative_to(Path.home() if args.private_output else ROOT), flush=True)
     perf = dict(server=[], ram_samples=[], load_mode=args.load_mode, started_unix_ms=round(time() * 1000),
                 note="RSS sampled roughly once per second in bytes. Shared pages may be counted twice. "
                      "Other children include the browser. Model calls exclude worker setup.")
