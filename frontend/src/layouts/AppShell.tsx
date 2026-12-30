@@ -1,5 +1,5 @@
 import { Activity, BookOpen, ChevronRight, ClipboardList, FlaskConical, Info, Landmark, LayoutDashboard, LogOut, Menu, Plus, Scale, ShieldCheck, UserRound, X } from 'lucide-react'
-import { useState } from 'react'
+import { Suspense, useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom'
 import { useResource } from '../hooks/useResource'
 import { useAuth } from '../hooks/useAuth'
@@ -92,7 +92,7 @@ export default function AppShell() {
               <strong>Preparing inference</strong><span>{info.expired
                 ? 'Automatic status checks have ended. Use Refresh service status to check again.'
                 : 'The inference service is loading.'}</span></div></div>}
-          <Outlet context={{ preview, setPreview }} />
+          <Suspense fallback={<p role="status">Loading page…</p>}><Outlet context={{ preview, setPreview }} /></Suspense>
         </main>
       </div>
     </div>

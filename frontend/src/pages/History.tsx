@@ -1,8 +1,9 @@
+import DataView from '../components/DataView'
 import { Filter, Plus, Search } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import { Link } from 'react-router-dom'
 import InspectionTable from '../components/InspectionTable'
-import { EmptyState, ErrorNotice, LoadingBlock, PageHeading, SectionHeading } from '../components/ui'
+import { EmptyState, PageHeading, SectionHeading } from '../components/ui'
 import { useResource } from '../hooks/useResource'
 import { api } from '../services/api'
 import type { InferenceMode, ReviewStatus, RunKind, Severity } from '../types/api'
@@ -37,12 +38,12 @@ export default function History() {
           <select aria-label="Filter by review status" value={review} onChange={(e) => { setReview(e.target.value as ReviewStatus | ''); setOffset(0) }}><option value="">All reviews</option>{Object.entries(reviewLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>
         </div>
       </div>
-      {source.loading ? <LoadingBlock label="Loading history" /> :
-        source.errorCode === 'api_not_connected' ? <EmptyState title="Inspection history unavailable" description="Connect the inspection backend to load saved reports." /> :
-        source.error ? <ErrorNotice message={source.error} retry={source.retry} /> :
-        rows.length > 0 ? <InspectionTable records={rows} downloads /> :
-          search || severity || mode || review || offset > 0 ? <EmptyState title="No matching inspections" description="Change your search or filters to see other records." /> :
-            <EmptyState title="No inspections yet" description="Analyze an image to create your first saved inspection report." action />}
+      <DataView state={source} label="Loading history" empty={!rows.length}
+        placeholder={search || severity || mode || review || offset > 0
+          ? <EmptyState title="No matching inspections" description="Change your search or filters to see other records." />
+          : <EmptyState title="No inspections yet" description="Analyze an image to create your first saved inspection report." action />}>
+        <InspectionTable records={rows} downloads />
+      </DataView>
       {source.data && (offset > 0 || total > PAGE_SIZE) && <nav className="inline-actions history-pagination" aria-label="History pagination">
         <button type="button" className="btn btn-secondary btn-small" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}>Previous page</button>
         <span>{rows.length ? `${offset + 1}–${offset + rows.length} of ${total}` : 'Page unavailable'}</span>
