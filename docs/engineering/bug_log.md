@@ -25,3 +25,9 @@ Line numbers refer to the file in each fix commit. All regression tests below us
 - **Reproduced with a local hosted-backend stub** at `backend/service.py:379`. Reports without an image digest bypassed the existing comparison check in `backend/main.py:231`. Hosted CUDA and the standard remote path shared this omission.
 - **Fix** Fill a missing SHA-256 from the validated upload for new model reports. Preserve existing digests and leave historical reports unchanged.
 - **Regression** `test_hosted_reports_for_renamed_identical_uploads_cannot_be_compared` received 200 before the fix, then 422 with duplicate_image for two distinct saved IDs. This checks byte equality only.
+
+## 5. Progress accepted ambiguous keys
+
+- **Reproduced** on 4b3ff97 at `backend/main.py:205`. The progress endpoint used FastAPI's scalar header binding without the upload endpoint's validation. Repeated, malformed and overlength keys returned HTTP 200.
+- **Fix** Both routes apply the same header count and format checks before looking up any keys. Upload keys remain optional. Progress still requires one and is scoped to the authenticated owner.
+- **Regression** `tests/test_bvdi_api.py::ReviewTests.test_progress_rejects_ambiguous_or_invalid_upload_keys` failed on all three cases before the fix and passed with 422 afterward.

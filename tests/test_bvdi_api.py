@@ -98,6 +98,17 @@ class ReviewTests(TestCase):
         with database_connection(backup) as conn:
             self.assertIsNone(conn.execute("SELECT 1 FROM sqlite_master WHERE name='bvdi_reviews'").fetchone())
 
+    def test_progress_rejects_ambiguous_or_invalid_upload_keys(self):
+        with authenticated_client(self.settings) as c:
+            owner = c.get("/api/auth/me").json()["user"]["user_id"]
+            c.app.state.inspections.progress[(owner, "first")] = {"stage": "Preparing image"}
+            for keys in [("first", "second"), ("bad key",), ("x" * 129,)]:
+                with self.subTest(keys=keys):
+                    reply = c.get("/api/inspection-progress",
+                                  headers=[("Idempotency-Key", key) for key in keys])
+                    self.assertEqual(reply.status_code, 422, reply.text)
+                    self.assertEqual(reply.json()["error"]["code"], "invalid_idempotency_key")
+
     def test_progress_keys_are_owner_scoped(self):
         with authenticated_client(self.settings) as c:
             user = c.get("/api/auth/me").json()["user"]["user_id"]

@@ -27,7 +27,7 @@ from .config import InferenceMode, Settings
 from .database import HistoryFilters, InactiveEngineer, InspectionRequest, inspection_from, review_from
 from .http_security import HttpSecurity, apply_headers
 from .google_auth import google_router
-from .inspection_requests import InspectionRequests
+from .inspection_requests import InspectionRequests, validate_request_key
 from .schemas import (
     DashboardStatistics, ErrorResponse, Health, Inspection, InspectionComparison, InspectionPage, KnowledgeStatus,
     Readiness, RemoteGpuStatus, Report, Review, ReviewHistoryEntry, ReviewStatus, ReviewUpdate, SystemInfo,
@@ -189,8 +189,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         request: Request, response: Response, user: Engineer,
         key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
     ):
-        if len(request.headers.getlist("idempotency-key")) > 1:
-            raise ApiError(422, "invalid_idempotency_key", "Send at most one Idempotency-Key header.")
+        validate_request_key(request, key)
         await run_in_threadpool(
             request.app.state.auth.limit, "inspection", user.id, config.inspection_limit, request.state.request_id, user.id,
         )
@@ -203,6 +202,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @router.get("/inspection-progress")
     async def progress(request: Request, user: Engineer, key: Annotated[str, Header(alias="Idempotency-Key")]):
+        validate_request_key(request, key)
         state = request.app.state.inspections.progress.get((user.id, key))
         return {"stage": state.get("stage") if state else None}
 
