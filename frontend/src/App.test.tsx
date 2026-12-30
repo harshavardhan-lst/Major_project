@@ -1,3 +1,4 @@
+import { labelText } from './utils/display'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -194,6 +195,8 @@ describe('inspection workspace', () => {
     await waitFor(() => expect(submit.disabled).toBe(false))
     fireEvent.click(submit)
     await screen.findByText('Memory guard stopped B')
+    expect(screen.getByText(/Image A saved .* Automated screening/).textContent)
+      .toContain(labelText(fixture.report.vision.observation.damage_types[0]))
     expect(sessionStorage.getItem('inspection-pending-' + session.user.user_id)).toBeNull()
     expect(screen.queryByText(/server may still be processing/)).toBeNull()
     expect(compare).not.toHaveBeenCalled()

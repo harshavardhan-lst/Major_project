@@ -1,3 +1,4 @@
+import { labelText } from '../utils/display'
 import { useSubmission } from '../hooks/useSubmission'
 import { ImagePlus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -73,7 +74,7 @@ export default function LocalPair({ info, available }: { info: SystemInfo; avail
   const [elapsed, setElapsed] = useState(0)
   const [memory, setMemory] = useState<LocalMemory | null | undefined>(info.local_memory)
   const [checkingMemory, setCheckingMemory] = useState(false)
-  const [completed, setCompleted] = useState<Partial<Record<'A' | 'B', { key: string; id: string }>>>({})
+  const [completed, setCompleted] = useState<Partial<Record<'A' | 'B', { key: string; id: string; findings: string }>>>({})
   const [error, setError] = useState('')
   const active = useRef<AbortController | null>(null)
   useEffect(() => () => active.current?.abort(), [])
@@ -125,7 +126,8 @@ export default function LocalPair({ info, available }: { info: SystemInfo; avail
         if (report.run_kind !== 'model' || report.inference_mode !== 'local_cpu_validation')
           throw new Error('The service changed inference mode. Refresh before continuing.')
         ids[side] = report.inspection_id
-        setCompleted(previous => ({ ...previous, [side]: { key: photo.key, id: report.inspection_id } }))
+        setCompleted(previous => ({ ...previous, [side]: { key: photo.key, id: report.inspection_id,
+          findings: report.vision?.observation.damage_types.map(labelText).join(', ') || 'No screened finding' } }))
       }
       if (ids.A && ids.B) setPair([ids.A, ids.B])
     } catch (err) {
@@ -169,7 +171,10 @@ export default function LocalPair({ info, available }: { info: SystemInfo; avail
       <div className="page-stack">
         <p><span role="status">{savedCount} of 2 inspections saved.</span>{busy && ' ' + elapsed + ' seconds elapsed.'}</p>
         <progress aria-label="Saved inspections" max={2} value={savedCount} />
-        {savedCount === 1 && <p>The saved result is retained. Retry only the unfinished image.</p>}
+        {savedCount === 1 && <>
+          <p role="status">Image {savedA ? 'A' : 'B'} saved &middot; Automated screening &middot; {(savedA ? completed.A : completed.B)?.findings}</p>
+          {!busy && <p>The saved result is retained. Retry only the unfinished image.</p>}
+        </>}
         {busy && <small>Local CPU inference may take a minute or more. Do not close this page while analysis is running.</small>}
       </div>
       {busy && <button className="btn btn-secondary" onClick={() => {
