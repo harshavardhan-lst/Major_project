@@ -96,6 +96,8 @@ class AttributeTests(TestCase):
                                       ("Clear", "A hairline fracture is visible.", "Uncertain", "Uncertain", raw))
         attr = review.findings[0].visual_attributes
         self.assertTrue(attr.incomplete_description)
+        self.assertIsNone(review.findings[0].damage_location)
+        self.assertEqual(review.findings[0].visual_extent, "Uncertain")
         self.assertEqual(attr.physical_observations, ("crack_distribution_localized",))
         self.assertNotIn("surface is", attr.evidence)
         self.assertEqual(grade.level, "Uncertain")

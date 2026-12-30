@@ -48,11 +48,19 @@ def consolidate(report, retrieval, diagnostic):
                       and target.view_quality == "clear")
         extent = attr.extent if usable and attr.extent in EXTENT and f.visual_extent.lower() == attr.extent else None
         effect = attr.appearance if usable and attr.appearance in EFFECT else None
+        location = f.damage_location if supported and not conflict else None
+        note = notes.get(label)
+        if attr and attr.incomplete_description:
+            note = "The focused description was incomplete. Check the position, spread and material change."
+            # Older saved reports could copy a clipped reply's location into
+            # the finding. Keep its cue visible without pre-filling that site.
+            if location == attr.location:
+                location = None
         rows.append(dict(damage=label, screened=supported, detector=predictions.get(label),
-                         cue=cues.get(label) if supported else None, conflict=conflict, note=notes.get(label),
+                         cue=cues.get(label) if supported else None, conflict=conflict, note=note,
                          region=("detector + mask" if layer.get("supported") else "mask only")
                          if layer.get("pixels") else None,
-                         location=f.damage_location if supported and not conflict else None,
+                         location=location,
                          extent=extent, effect=effect, attribute_evidence=attr.evidence if attr else None,
                          features=list(attr.physical_observations) if attr else []))
     links = []

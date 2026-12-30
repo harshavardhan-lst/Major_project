@@ -85,6 +85,25 @@ class EvidencePriorityTests(TestCase):
         reports[0].target_review.view_quality = "limited"
         self.assertEqual(evaluate(pair,**opts)[1]["outcome"],"INSUFFICIENT")
 
+    def test_partial_attribute_location_cannot_prefill_a_saved_report(self):
+        pair = [photo(finding(None, None, presence="unresolved", location="", confirmed=False),
+                      visibility="unknown") for _ in range(2)]
+        report = sample()
+        attr = report.target_review.findings[0].visual_attributes
+        attr.incomplete_description = True
+        attr.location = "upper"
+        _, screen = evaluate(pair, reports=[report, sample()], confirmed=False)
+        card = screen["cards"][0]
+        row, = card["rows"]
+        self.assertTrue(row["screened"])
+        self.assertEqual((row["location"], row["extent"], row["effect"]), (None, None, None))
+        self.assertIn("location", card["gap"])
+        self.assertIn("incomplete", row["note"])
+        # A separate survey location can still stand on its own.
+        attr.location = None
+        _, screen = evaluate(pair, reports=[report, sample()], confirmed=False)
+        self.assertEqual(screen["cards"][0]["rows"][0]["location"], "upper")
+
     def test_scope(self):
         self.assertFalse(applicable("fhwa-ltbp-steel-corrosion","bridge pillar"))
         self.assertFalse(applicable("fhwa-ltbp-deck-spalls","concrete column"))
