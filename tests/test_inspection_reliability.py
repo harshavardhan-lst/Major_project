@@ -39,6 +39,20 @@ class ReliabilityTests(unittest.TestCase):
         return client.post("/api/inspections", files={"file": (filename, data or synthetic_png())},
                            headers={"Idempotency-Key": key} if key else None)
 
+    def test_retrieval_failure_is_scoped_to_one_photo(self):
+        from unittest.mock import Mock
+        from src.bridge_inspection.retrieval.references import RetrievalResult
+        ok = RetrievalResult("no_matches", "No matching protocol.")
+        for failure in (RetrievalResult("unavailable", "Query failed."), OSError("private-index-path")):
+            service = Mock()
+            service.knowledge.status = "ready"
+            service.knowledge.model_copy.return_value.status = "degraded"
+            service.retriever.retrieve.side_effect = [failure, ok]
+            first = InspectionService.retrieve(service, None, None)
+            self.assertEqual(first.status, "unavailable")
+            self.assertNotIn("private-index-path", first.explanation)
+            self.assertIs(InspectionService.retrieve(service, None, None), ok)
+
     def wait(self, predicate):
         deadline = monotonic() + 3
         while monotonic() < deadline:
