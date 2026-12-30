@@ -16,6 +16,12 @@ export default function NewInspection() {
   const { submit: send, recovery } = useSubmission()
   const [serverStage, setServerStage] = useState('')
   const system = useSystem()
+  // A status refresh temporarily clears info. Keep photo keys and saved IDs
+  // mounted, but only current readiness may authorize another submission.
+  const [lastInfo, setLastInfo] = useState(system.info)
+  useEffect(() => {
+    if (system.info) setLastInfo(system.info)
+  }, [system.info])
   const { setPreview } = useInspectionPreview()
   const navigate = useNavigate()
   const location = useLocation()
@@ -109,10 +115,14 @@ export default function NewInspection() {
     setError('Stopped waiting. The backend may still save this inspection. Analyze the same selection again to recover its result.')
   }
 
-  if (!system.info && system.loading) return <BusyLabel>Checking inspection mode…</BusyLabel>
-  if (system.info?.inference_mode === 'local_cpu_validation') {
-    return <LocalPair key={location.key} info={system.info} available={inferenceAvailable} />
+  const workspace = system.info ?? lastInfo
+  if (workspace?.inference_mode === 'local_cpu_validation') {
+    return <>
+      {system.infoError && <ErrorNotice message={system.infoError} retry={system.refresh} />}
+      <LocalPair key={location.key} info={workspace} available={inferenceAvailable} />
+    </>
   }
+  if (!system.info && system.loading) return <BusyLabel>Checking inspection mode…</BusyLabel>
 
   return <div className="page-stack">
     <PageHeading title="New inspection" description="Upload one bridge image to create an independent inspection draft." />

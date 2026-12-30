@@ -31,3 +31,9 @@ Line numbers refer to the file in each fix commit. All regression tests below us
 - **Reproduced** on 4b3ff97 at `backend/main.py:205`. The progress endpoint used FastAPI's scalar header binding without the upload endpoint's validation. Repeated, malformed and overlength keys returned HTTP 200.
 - **Fix** Both routes apply the same header count and format checks before looking up any keys. Upload keys remain optional. Progress still requires one and is scoped to the authenticated owner.
 - **Regression** `tests/test_bvdi_api.py::ReviewTests.test_progress_rejects_ambiguous_or_invalid_upload_keys` failed on all three cases before the fix and passed with 422 afterward.
+
+## 6. Refreshing status lost a partially completed pair
+
+- **Reproduced** in `frontend/src/pages/NewInspection.tsx:112-115` before correction. Refresh temporarily removed service info, unmounting LocalPair. After image B failed, refreshing discarded both photos, A's saved ID and B's original retry key.
+- **Fix** Preserve the local workspace during a status refresh. Only fresh readiness and health enable submission. A failed refresh leaves retry disabled until recovery. No upload is sent automatically.
+- **Regression** Extended `frontend/src/App.test.tsx` test `keeps completed local uploads and retries only the unfinished request with its original key`. The saved count disappeared before correction. After correction both previews and the saved ID survive failed and successful refreshes, and only B retries with its existing key.
