@@ -1,6 +1,6 @@
 # Phase 1 bug log
 
-Line numbers refer to the file in each fix commit. All regression tests below use temporary local fixtures in `tests/test_inspection_reliability.py`.
+Entries 1–4 were already present at integration checkpoint `4b3ff97`. Their regression tests use temporary fixtures in `tests/test_inspection_reliability.py`. Entries 5–8 record failures reproduced during the integrated audit. Line references identify the code at the time of each investigation.
 
 ## 1. Ambiguous request identity
 
@@ -49,3 +49,22 @@ Line numbers refer to the file in each fix commit. All regression tests below us
 - **Reproduced** at `frontend/src/hooks/useSubmission.tsx:30-43` before correction. Truncated JSON with HTTP 201 cleared the recovery marker. A missing report surfaced a JavaScript property error. An invalid ID caused navigation to an invalid route.
 - **Fix** Check for a report UUID before clearing the marker. Show a safe response error and offer history recovery for undecodable success responses. Do not automatically resubmit the upload.
 - **Regression** All three cases in `frontend/src/App.test.tsx` test `recovers through history after an unreadable success body` failed before correction and passed afterward, with one POST per case.
+
+## Integrated audit · 30 December 2026
+
+Reviewed `integration/responsive-evidence-priority` from `4b3ff97` through `3ba5672`. Each new correction followed a failing regression. Commit `f2546f9` adds coverage only.
+
+| Plan item | Disposition | Evidence |
+| --- | --- | --- |
+| P1-1 SQLite | Implemented, previously under-tested, now verified | Four simultaneous saves committed four distinct records. Connections used WAL and a 5,000 ms busy timeout and closed on success and rollback. |
+| P1-2 Duplicate requests | Verified with one correction | Active retries, changed uploads, restart replay and owner separation passed. Entry 5 fixes the progress lookup in `a842bc3`. A fresh key can intentionally create a separate inspection. The duplicate image comparison check uses byte equality. |
+| P1-3 Upload validation | Implemented, previously under-tested, now verified | Tested content and suffix checks, PNG integrity, file count, byte and edge limits, the pixel boundary and both Pillow bomb signals. Temporary test limits keep fixtures small. |
+| P1-4 Error disclosure | Server sanitization verified, client defect fixed | Hosted failures and an injected local paging failure returned safe errors. Entry 8 fixes the client property error and lost recovery path in `3ba5672`. |
+| P1-5 Stuck work | Server cleanup verified, client defects fixed | Queue expiry, disconnect, worker error, drain exception and deadline tests passed. Entries 6 and 7 fix lost pair state and stale pending indicators in `4089967` and `a6e7dfe`. |
+| P1-6 Status persistence | Transient lifecycle verified. Durable job transitions are inapplicable to this implementation | Admission, active keys and progress are in memory. SQLite persists request fingerprints, saved reports and engineer reviews. A fingerprint without a report does not mean a worker is active. No durable failed or cancelled job, timestamp or reason is stored. Adding a job ledger would expand scope. |
+
+**Demo recovery.** Refresh service status while staying on the upload page to keep both selections. After a known paging stop, wait for memory to recover and retry the unfinished photo. Cancel wait stops the browser waiting. A running worker can still save its report. Check history after cancellation, timeout or an unreadable response. A full browser reload loses file selections.
+
+**Executed locally.** Python unittest discovery passed 311 tests with zero skips or failures. The private `data/dataset/annotations.csv` was available, including for the dataset-dependent package checks. The environment reported torch `2.15.0+cpu`. Frontend Vitest passed 59 tests in six files. ESLint, TypeScript and the production build passed. One additional Chrome 159 production-preview scenario with intercepted API responses verified a saved A, a paging 503 for B, a service refresh, same-key retry of B, cancellation and history recovery after reload. Only three upload requests occurred.
+
+**Limits.** The paging exception was injected. No live pressure was induced, no photo inference was run and no remote service was called. These checks verify recovery behavior. They do not establish a successful live two-photo run or change the Windows memory limits.
