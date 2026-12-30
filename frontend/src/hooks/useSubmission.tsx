@@ -37,8 +37,11 @@ export function useSubmission() {
       setCheck(false)
       return inspection
     } catch (error) {
+      // The API returns this failure before saving, including a paging guard stop.
+      // Other 5xx responses can leave the outcome unknown (e.g. a proxy timeout).
+      const stopped = error instanceof ApiError && error.status === 503 && error.code === 'inference_unavailable'
       const unresolved = signal.aborted || !(error instanceof ApiError) || !error.status ||
-        error.status >= 500 || error.code === 'inspection_in_progress'
+        (error.status >= 500 && !stopped) || error.code === 'inspection_in_progress'
       if (!unresolved) clearMarker()
       setCheck(unresolved)
       throw error

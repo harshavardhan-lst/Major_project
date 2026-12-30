@@ -37,3 +37,9 @@ Line numbers refer to the file in each fix commit. All regression tests below us
 - **Reproduced** in `frontend/src/pages/NewInspection.tsx:112-115` before correction. Refresh temporarily removed service info, unmounting LocalPair. After image B failed, refreshing discarded both photos, A's saved ID and B's original retry key.
 - **Fix** Preserve the local workspace during a status refresh. Only fresh readiness and health enable submission. A failed refresh leaves retry disabled until recovery. No upload is sent automatically.
 - **Regression** Extended `frontend/src/App.test.tsx` test `keeps completed local uploads and retries only the unfinished request with its original key`. The saved count disappeared before correction. After correction both previews and the saved ID survive failed and successful refreshes, and only B retries with its existing key.
+
+## 7. A paging stop appeared to be pending
+
+- **Reproduced** at `frontend/src/hooks/useSubmission.tsx:37-41` before correction. The client treated every 503 as possibly still processing. A terminal `inference_unavailable` left a pending tab marker after the worker had stopped.
+- **Fix** Clear the pending marker for this explicit 503 failure. Keep the selected photo's idempotency key for an explicit retry. Cancelled waits, unknown outcomes and timeouts still trigger history recovery.
+- **Regression** The partial-pair test in `frontend/src/App.test.tsx` failed on a stale marker and passed after correction. `test_paging_stop_clears_progress_and_retry_saves_once` in `tests/test_bvdi_api.py` injects the guard error in a temporary workspace and verifies the backend cleans up, hides private details and saves one report on retry. No guard changes.

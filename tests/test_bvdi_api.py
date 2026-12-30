@@ -120,6 +120,36 @@ class ReviewTests(TestCase):
             sign_in(c, "another@example.test")
             self.assertIsNone(c.get("/api/inspection-progress", headers=headers).json()["stage"])
 
+    def test_paging_stop_clears_progress_and_retry_saves_once(self):
+        from backend.progress import stage
+
+        def fail(path, service):
+            stage("Waiting for Windows memory activity to settle")
+            raise MemoryError("Windows hard-page I/O recovery deadline expired. private-worker-path")
+
+        self.inspect.side_effect = fail
+        with authenticated_client(self.settings) as c:
+            headers = {"Idempotency-Key": "paging-test"}
+            files = {"file": ("photo.png", synthetic_png())}
+            failed = c.post("/api/inspections", headers=headers, files=files)
+            self.assertEqual(failed.status_code, 503)
+            self.assertEqual(failed.json()["error"]["code"], "inference_unavailable")
+            self.assertIn("paging", failed.text)
+            self.assertNotIn("private-worker-path", failed.text)
+            self.assertEqual(c.get("/api/inspections").json()["total"], 0)
+            self.assertIsNone(c.get("/api/inspection-progress", headers=headers).json()["stage"])
+            requests = c.app.state.inspections
+            self.assertEqual(requests.admitted, 0)
+            self.assertFalse(requests.active_keys)
+            self.assertFalse(requests.slots.locked())
+            self.inspect.side_effect = synthetic_report
+            saved = c.post("/api/inspections", headers=headers, files=files)
+            replay = c.post("/api/inspections", headers=headers, files=files)
+            self.assertEqual((saved.status_code, replay.status_code), (201, 200))
+            self.assertEqual(saved.json()["report"], replay.json()["report"])
+            self.assertEqual(self.inspect.call_count, 2)
+            self.assertEqual(c.get("/api/inspections").json()["total"], 1)
+
     def test_wait_for_io_respects_existing_guard(self):
         from backend.local_cpu import InspectionJob
         server = Mock()
