@@ -8,6 +8,7 @@ import { displayDate, labelText, shortId } from '../../utils/display'
 import { VisualReview } from '../VisualReview'
 import DataView from '../DataView'
 import { ErrorNotice, SeverityBadge } from '../ui'
+import { ComparisonPrint } from './ComparisonPrint'
 import { DiagnosticViewer } from './DiagnosticViewer'
 import { EvidenceLinks, EvidenceOrder, prepareDraft } from './EvidenceOrder'
 import { description, intervalText, newFinding, Observations } from './Observations'
@@ -98,9 +99,11 @@ function Workspace({ comparison, diagnostics, saved, children, technical }: Prop
   const [inputs, setInputs] = useState(initial.inputs)
   const [stored, setStored] = useState<BvdiResult | null>(initial.restored)
   const [saving, setSaving] = useState(false)
-  const [drafted, setDrafted] = useState(false)
+  const [draft, setDraft] = useState<Pair<Photo>>()
   const [saveError, setSaveError] = useState('')
-  const { photos, comparable, confirmed } = inputs
+  const { comparable, confirmed } = inputs
+  // Preserve the original comparison request until the engineer actually edits a photo.
+  const photos = draft && inputs.photos === initial.inputs.photos ? draft : inputs.photos
   const reviewed = photos.every(photo => photo.findings.every(item => item.confirmed))
 
   // Key the response to the exact inputs. A changed observation hides the old result
@@ -112,14 +115,18 @@ function Workspace({ comparison, diagnostics, saved, children, technical }: Prop
       signal.addEventListener('abort', () => { window.clearTimeout(timer); resolve() }, { once: true })
     })
     signal.throwIfAborted()
-    return api.bvdi(inputs, signal)
-  }, [inputs, stored])
+    const response = await api.bvdi(inputs, signal)
+    signal.throwIfAborted()
+    if (response.preliminary && !saved && inputs === initial.inputs) {
+      const [a, b] = response.preliminary.cards
+      const prepared: Pair<Photo> = [prepareDraft(inputs.photos[0], a), prepareDraft(inputs.photos[1], b)]
+      if (prepared.some(p => p.findings.some(f => f.presence === 'present'))) setDraft(prepared)
+    }
+    return response
+  }, [inputs, stored, initial, saved])
   const preview = useResource(calculate)
   const result = stored ?? preview.data
   const order = result?.preliminary
-  const drafts = order && photos.map((p, i) => prepareDraft(p, order.cards[i]))
-  const canDraft = drafts && !drafted && !confirmed && !saving && photos.every(p => p.findings.every(f => !f.confirmed)) &&
-    drafts.some((p, i) => p.findings.some((f, j) => f !== photos[i].findings[j]))
 
   function edit(change: Partial<BvdiInputs>) {
     setStored(null)
@@ -147,7 +154,10 @@ function Workspace({ comparison, diagnostics, saved, children, technical }: Prop
         <p>Bridge Visual Damage Index · Provisional research rubric for visual inspection</p></div>
       <strong className="bv-status">{status}</strong>
     </header>
-    {order && <EvidenceOrder value={order} />}
+    {order && result && <>
+      <EvidenceOrder value={order} />
+      <ComparisonPrint order={order} result={result} inputs={inputs} diagnostics={diagnostics} />
+    </>}
     {saved && !initial.restored && <p className="bv-note">New suggestions need review. Prior confirmations have been cleared for the affected photo.</p>}
     <div className="comparison-grid">
       {reports.map((report, i) => {
@@ -179,14 +189,8 @@ function Workspace({ comparison, diagnostics, saved, children, technical }: Prop
       <div className="page-stack">{order || preview.loading ? technical : children}</div>
     </details>
     <div><h2>Guided engineering confirmation</h2>
-      {canDraft && <div className="bv-row">
-        <button className="btn btn-secondary" onClick={() => {
-          setDrafted(true)
-          edit({ photos: [drafts[0], drafts[1]] })
-        }}>Use screened findings as a draft</button>
-        <small>Fills unresolved rows only. Check each suggestion before confirming.</small>
-      </div>}
-      {drafted && !confirmed && <p className="bv-note">Draft started from model suggestions. Review every entry before confirmation.</p>}
+      {draft && !confirmed && <p className="bv-note">AI-generated draft. Screened findings were filled in for review.
+        No observations are confirmed automatically. Choose Unresolved if you cannot determine presence.</p>}
       <p>Check each photo independently. Localized means one area, distributed means separate areas and widespread means much of the visible surface. Leave unclear details unknown.</p></div>
     <fieldset className="comparison-grid" disabled={saving}>
       {photos.map((photo, i) => <Observations key={photo.inspection_id} photo={photo} side={sides[i]} report={reports[i]}

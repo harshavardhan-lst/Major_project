@@ -1,7 +1,7 @@
 import type { EvidenceCard, Preliminary, Photo } from '../../types/bvdi'
 import { labelText, safeSourceUrl } from '../../utils/display'
 
-const titles = {
+export const titles = {
   A_FIRST: 'Bridge A first',
   B_FIRST: 'Bridge B first',
   EQUAL: 'Comparable priority',
@@ -25,6 +25,9 @@ export function EvidenceOrder({ value }: { value: Preliminary }) {
 export function EvidenceLinks({ card }: { card: EvidenceCard }) {
   return <>
     <p>Qwen view · {labelText(card.view ?? 'unknown')}{card.range && ' · Comparison range ' + card.range.join(' to ')}</p>
+    {card.rows.filter(row => row.screened && row.cue).map(row =>
+      <p key={row.damage}><strong>{labelText(row.damage)}</strong> &middot; {row.cue}
+        {row.conflict && ' (conflicting evidence)'}</p>)}
     {card.gap && <p className="bv-note">Needed for comparison · {card.gap}</p>}
     <details className="bv-details bv-links">
       <summary>Evidence and field checks ({card.guidance.length} matched)</summary>
@@ -33,7 +36,7 @@ export function EvidenceLinks({ card }: { card: EvidenceCard }) {
         return <section key={row.damage}>
           <strong>{labelText(row.damage)} · {row.screened ? 'Screened by software' : 'Unconfirmed'}</strong>
           <p>Qwen · {row.detector ?? 'unknown'} · SegFormer · {row.region ?? 'no retained region'}</p>
-          {row.cue && <p>{row.cue}</p>}
+          {!row.screened && row.cue && <p>{row.cue}</p>}
           {row.note && <p>{row.note}</p>}
           {row.conflict && <p>Conflicting observations</p>}
           {row.screened && <>
@@ -60,7 +63,9 @@ export function prepareDraft(photo: Photo, card: EvidenceCard): Photo {
   const findings = photo.findings.map(f => {
     const row = card.rows.find(r => r.damage === f.damage && r.screened && !r.conflict)
     if (!row || f.presence !== 'unresolved' || f.contradictory || f.confirmed || f.extent || f.effect || f.location) return f
-    return { ...f, presence: 'present' as const, confirmed: false, location: row.location ?? '',
+    const site = row.location?.trim() ?? ''
+    const location = site.length <= 160 && !/^(unknown|uncertain|unavailable|none|n\/a|na|unresolved)[. -]*$/i.test(site) ? site : ''
+    return { ...f, presence: 'present' as const, confirmed: false, location,
       extent: (['localized', 'distributed', 'widespread'].indexOf(row.extent ?? '') + 1 || null) as typeof f.extent,
       effect: (['superficial', 'pronounced'].indexOf(row.effect ?? '') + 1 || null) as typeof f.effect }
   })

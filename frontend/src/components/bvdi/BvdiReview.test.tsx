@@ -100,12 +100,39 @@ it('shows one three-line order and copies only screened fields into an unconfirm
   fireEvent.click(screen.getByText('Technical evidence and engineering references'))
   expect(screen.getByText('Synthetic guideline')).toBeTruthy()
   expect(screen.queryByText('Synthetic automated summary')).toBeNull()
-  fireEvent.click(screen.getByText('Use screened findings as a draft'))
+  expect(screen.getByText(/AI-generated draft/)).toBeTruthy()
+  expect(form('A').getByLabelText<HTMLInputElement>('Location in photo').value).toBe('upper left')
+  expect(lastBody().photos[0].findings[0].presence).toBe('unresolved')
+  expect(api.bvdi).toHaveBeenCalledTimes(1)
+  change(form('A').getByLabelText('Visibility'), 'adequate')
   await waitFor(() => expect(lastBody().photos[0].findings[0].presence).toBe('present'))
   expect(lastBody().photos[0].findings[0]).toMatchObject({ location: 'upper left', extent: null, effect: null, confirmed: false })
   expect(lastBody().photos[1].findings[0].presence).toBe('unresolved')
   expect(lastBody().confirmed).toBe(false)
   expect(lastBody().save).toBe(false)
+})
+
+it('does not reapply a discarded draft or convert a conflicting cue into an answer', async () => {
+  const row = {
+    damage: 'crack' as const, screened: true, detector: 'yes', region: null, cue: 'Fixture', conflict: false,
+    note: null, location: 'unknown', extent: 'localized', effect: null, features: [], attribute_evidence: null,
+  }
+  const card = { component: null, view: 'clear', range: null, unresolved: [], guidance: [], gap: null, rows: [row] }
+  vi.mocked(api.bvdi).mockResolvedValue({ ...draft, preliminary: {
+    version: 'fixture', basis: 'screened_model', outcome: 'INSUFFICIENT', explanation: ['First.', 'Second.', 'Check.'],
+    cards: [card, { ...card, rows: [{ ...row, damage: 'spalling', conflict: true }] }],
+  } })
+  open()
+  await screen.findByText('Check.')
+  const a = form('A')
+  expect(a.getByLabelText<HTMLInputElement>('Location in photo').value).toBe('')
+  expect(a.getByLabelText<HTMLSelectElement>('Visible extent').value).toBe('1')
+  expect(form('B').getByText('Unresolved').getAttribute('aria-pressed')).toBe('true')
+  fireEvent.click(a.getByText('Unresolved'))
+  await waitFor(() => expect(api.bvdi).toHaveBeenCalledTimes(2))
+  await screen.findByText('Check.')
+  expect(a.getByText('Unresolved').getAttribute('aria-pressed')).toBe('true')
+  expect(lastBody().photos[0].findings[0]).toMatchObject({ presence: 'unresolved', extent: null, confirmed: false })
 })
 
 it('points to one outstanding check without choosing or confirming an observation', async () => {

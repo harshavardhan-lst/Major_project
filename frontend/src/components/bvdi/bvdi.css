@@ -48,7 +48,7 @@
 .bv-metrics dt { color: var(--muted); font-size: 12px; }
 .bv-metrics dd { font-weight: 650; }
 .bv-layer { padding-top: 8px; border-top: 1px solid var(--border); }
-.bv-automated .text-link { white-space: normal; }
+.bv-automated .text-link, .bv-links .text-link { white-space: normal; overflow-wrap: anywhere; }
 .bv-review .bv-observations { padding-top: 8px; }
 .bv-observations > * + * { margin-top: 12px; }
 .bv-observations > legend { padding-inline: 6px; font-size: 16px; font-weight: 700; }
@@ -62,7 +62,7 @@
 .bv-finding legend { font-weight: 700; padding-right: 8px; }
 .bv-finding small { color: var(--muted); font-weight: 500; font-size: 12px; }
 .bv-finding .segmented { width: 100%; }
-.bv-finding .segmented button { flex: auto; padding-inline: 4px; min-height: 33px; }
+.bv-finding .segmented button { flex: auto; padding-inline: 4px; min-height: 44px; }
 .bv-finding .segmented button[aria-pressed=true] { border-color: #869faf; color: var(--ink); }
 .bv-verify { padding: 12px; border-radius: 6px; background: #eff4f7; }
 .bv-review .confirm-observations { align-items: flex-start; cursor: pointer; }
@@ -95,4 +95,22 @@
 @media print {
   .bv-links::details-content { content-visibility: visible; }
   .bv-order { break-inside: avoid; }
+}
+
+.bv-print { display: none; }
+@media print {
+  body:has(> .bv-print) > :not(.bv-print) { display: none !important; }
+  .bv-print { display: block; color: #183b56; font: 10pt/1.4 Arial, sans-serif; overflow-wrap: anywhere; }
+  .bv-print header { border-bottom: 2pt solid #183b56; letter-spacing: .1em; padding-bottom: 6pt; }
+  .bv-print h1 { font-size: 17pt; margin: 10pt 0; }
+  .bv-print h2 { font-size: 13pt; margin: 10pt 0 2pt; break-after: avoid; }
+  .bv-print :is(p, li) { margin: 3pt 0; }
+  .bv-print ol { padding-left: 18pt; margin: 9pt 0; }
+  .bv-print .bv-sheet { break-before: page; }
+  .bv-print .bv-item { break-inside: avoid; border-top: .6pt solid #b8c8d2; padding: 6pt 0; }
+  .bv-print a { text-decoration: underline; color: #183b56; }
+  .bv-plates { display: grid; grid-template-columns: 1fr 1fr; gap: 8pt; font-size: 9pt; margin: 5pt 0; break-inside: avoid; }
+  .bv-plates img { display: block; width: 100%; height: 44mm; object-fit: contain; }
+  .bv-overlay { position: relative; }
+  .bv-overlay img + img { position: absolute; inset: 0; opacity: .55; }
 }
