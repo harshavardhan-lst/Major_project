@@ -10,6 +10,18 @@ export default defineConfig(({ mode }) => {
   }
   return {
     plugins: [react(), tailwind()],
+    build: {
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              { name: 'react-runtime', test: /node_modules[\\/](react-dom|react|scheduler)[\\/]/ },
+              { name: 'charts', test: /node_modules[\\/]recharts[\\/]/, maxSize: 360000 },
+            ],
+          },
+        },
+      },
+    },
     server: { host: '127.0.0.1', port: 5173, strictPort: true, proxy },
     preview: { host: '127.0.0.1', proxy },
     test: { environment: 'jsdom', maxWorkers: 1 },
