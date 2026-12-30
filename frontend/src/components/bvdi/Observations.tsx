@@ -9,8 +9,8 @@ const guidance: Record<Damage, string> = {
   spalling: 'Look for visible concrete loss, from surface chipping to pronounced detachment.',
   exposed_reinforcement: 'Check for visible bars and surface deterioration. Exposure alone cannot establish section loss.',
 }
-const extents = ['Unknown', 'Localized', 'Distributed', 'Widespread']
-const effects = ['Unknown', 'Superficial', 'Pronounced']
+const extents = ['Cannot determine', 'Localized', 'Distributed', 'Widespread']
+const effects = ['Cannot determine', 'Superficial', 'Pronounced']
 
 const presenceQuestions: Record<Damage, string> = {
   crack: 'Is there a fracture in the surface, or could this be a joint?',
@@ -31,6 +31,11 @@ function nextCheck({ visibility, findings }: Photo, result?: PhotoResult) {
     const row = result?.findings.find(r => r.id === f.id)
     if (!f.location.trim() || row?.missing?.includes('location'))
       return { id: f.id, field: 'location', question: `Where in the photo is the ${name}?` }
+  }
+  for (const f of findings.filter(f => f.presence === 'present')) {
+    if (result && result.clarification !== undefined && result.clarification?.id !== f.id) continue
+    const name = labelText(f.damage).toLowerCase()
+    const row = result?.findings.find(r => r.id === f.id)
     if (!f.extent) return { id: f.id, field: 'extent', question: `How far does the ${name} spread across the visible surface?` }
     const range = row?.preview_interval
     if (!f.effect && range && range[0] !== range[1])
@@ -118,9 +123,12 @@ export function Observations({ side, photo, info, report, result, confirmed, upd
     {visibility === 'unknown' && <p>Can you see enough surface detail to assess this photo?</p>}
     {(visibility === 'limited' || visibility === 'poor') && <p>Get a clearer view before ranking this bridge. Leave hidden details unknown.</p>}
     {check && <div className="bv-row"><p>{check.question}</p>
-      <button type="button" className="btn btn-secondary" onClick={() =>
-        panel.current?.querySelector<HTMLElement>(`[data-finding="${check.id}"] [data-check="${check.field}"]`)?.focus()
-      }>Go to check</button></div>}
+      <button type="button" className="btn btn-secondary" onClick={() => {
+        const target = panel.current?.querySelector<HTMLElement>(`[data-finding="${check.id}"] [data-check="${check.field}"]`)
+        const group = target?.closest('details')
+        if (group) group.open = true
+        target?.focus()
+      }}>Go to check</button></div>}
     <div className="bv-row">
       <label>Visibility<select value={visibility} onChange={event => revise({ ...photo, visibility: event.target.value as Photo['visibility'] })}>
         {['unknown', 'adequate', 'limited', 'poor'].map(value => <option key={value} value={value}>{labelText(value)}</option>)}
@@ -130,10 +138,18 @@ export function Observations({ side, photo, info, report, result, confirmed, upd
     {quality && <p className={differs ? 'bv-note' : undefined}>Qwen visibility · {labelText(quality)}
       {differs && ' — Your assessment differs. Verify the view independently.'}</p>}
     {!findings.length && <p>No suggested findings. Check for missed damage. A lack of findings does not establish Low severity.</p>}
-    {findings.map(finding => <Observation key={finding.id} finding={finding} confirmed={confirmed}
+    {findings.map((finding, index) => {
+      const editor = <Observation key={finding.id} finding={finding} confirmed={confirmed}
       result={result?.findings.find(row => row.id === finding.id)}
       origin={info.supported.includes(finding.damage) ? 'Qwen-supported' : info.suggested.includes(finding.damage) ? 'AI suggestion' : 'Reviewer added'}
-      update={next => revise({ ...photo, findings: findings.map(item => item.id === next.id ? next : item) })} />)}
+      update={next => revise({ ...photo, findings: findings.map(item => item.id === next.id ? next : item) })} />
+      if (findings.length === 1) return editor
+      return <details className="bv-details" key={finding.id}
+        open={check ? check.id === finding.id : index === 0 && visibility !== 'limited' && visibility !== 'poor'}>
+        <summary>{description(finding)}</summary>
+        {editor}
+      </details>
+    })}
     {remaining.length > 0 && <label>Add missed finding<select value="" onChange={event => {
       const damage = remaining.find(name => name === event.target.value)
       if (!damage) return

@@ -61,6 +61,7 @@ export interface BvdiInputs {
 }
 
 export interface PhotoResult {
+  clarification?: { id: string; field: 'extent' | 'effect' } | null
   grade: Severity
   interval: Interval
   missing: string[]

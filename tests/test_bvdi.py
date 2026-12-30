@@ -47,6 +47,21 @@ class BvdiTests(TestCase):
         self.assertEqual([p["grade"] for p in pair["photos"]], ["Uncertain"]*2)
         self.assertEqual(pair["priority"], "INSUFFICIENT")
 
+    def test_prompt_only_for_a_field_that_can_change_photo_bounds(self):
+        partial = finding(1, None)
+        major = finding(None, 2, damage="spalling", id="other")
+        def prompt(*rows):
+            data = result(photo(*rows), photo(finding()), confirmed=False)["photos"][0]
+            self.assertEqual(data["grade"], "Uncertain")
+            self.assertIsNone(data["interval"])
+            return data["clarification"]
+        self.assertEqual(prompt(partial), {"id": "f1", "field": "effect"})
+        self.assertEqual(prompt(partial, major), {"id": "other", "field": "extent"})
+        self.assertIsNone(prompt(partial, finding(2, None, id="second", damage="spalling")))
+        self.assertIsNone(prompt(finding(None, None, contradictory=True)))
+        self.assertIsNone(prompt(finding(None, None, location="unknown")))
+        self.assertIsNone(prompt(finding(None, None, presence="unresolved")))
+
     def test_all_pairs_and_swap(self):
         levels = {(1,1):1, (1,2):2, (2,1):2, (2,2):2, (3,1):2, (3,2):3}
         for x, y in product(levels, repeat=2):

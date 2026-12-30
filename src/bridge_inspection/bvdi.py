@@ -76,6 +76,21 @@ def names(bounds):
     return [GRADES[i - 1] for i in bounds] if bounds else None
 
 
+def clarification(rows):
+    """Suggest one range-sensitive field. Never infer a missing value or authorize a grade."""
+    if any(set(row["missing"]) - {"extent", "material effect", "confirmation"} for row in rows):
+        return None
+    present = [row for row in rows if row["presence"] == "present"]
+    bounds = [interval(r["extent"], r["effect"]) for r in present]
+    floor = max((lo for lo, _ in bounds), default=0)
+    # CI-3 takes the maximum. A row capped at the current floor cannot move it.
+    # Resolve the largest remaining upper bound first, including ties.
+    for row, (lo, hi) in sorted(zip(present, bounds), key=lambda item: -item[1][1]):
+        if hi > floor and hi > lo:
+            return {"id": row["id"], "field": "extent" if row["extent"] is None else "effect"}
+    return None
+
+
 def assess(photo, confirmed, required):
     """Keep partial mathematical bounds separate from eligibility to grade."""
     missing, rows, candidates = [], [], []
@@ -126,6 +141,7 @@ def assess(photo, confirmed, required):
         "findings": rows, "interval": names(bounds), "grade": grade, "missing": list(dict.fromkeys(missing)),
         "complete": grade != "Uncertain", "governing_id": leading.id if leading and not missing else None,
         "unreviewed": sorted(omitted),
+        "clarification": clarification(rows) if not omitted and photo.visibility == "adequate" else None,
     }
 
 
