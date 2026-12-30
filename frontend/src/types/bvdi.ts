@@ -64,7 +64,7 @@ export interface PhotoResult {
   grade: Severity
   interval: Interval
   missing: string[]
-  findings: { id: string; damage: Damage; interval: Interval; preview_interval: Interval }[]
+  findings: { id: string; damage: Damage; interval: Interval; preview_interval: Interval; missing?: string[] }[]
 }
 
 export interface BvdiResult {
