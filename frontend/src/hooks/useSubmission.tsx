@@ -33,6 +33,10 @@ export function useSubmission() {
     timer = window.setTimeout(poll, 1000)
     try {
       const inspection = await api.create(file, signal, key, timeout)
+      const id = inspection?.report?.inspection_id
+      if (typeof id !== 'string' || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id)) {
+        throw new ApiError('The backend returned an unexpected response.', 'invalid_response')
+      }
       clearMarker()
       setCheck(false)
       return inspection
@@ -41,7 +45,8 @@ export function useSubmission() {
       // Other 5xx responses can leave the outcome unknown (e.g. a proxy timeout).
       const stopped = error instanceof ApiError && error.status === 503 && error.code === 'inference_unavailable'
       const unresolved = signal.aborted || !(error instanceof ApiError) || !error.status ||
-        (error.status >= 500 && !stopped) || error.code === 'inspection_in_progress'
+        (error.status >= 500 && !stopped) || error.code === 'inspection_in_progress' ||
+        error.code === 'invalid_response'
       if (!unresolved) clearMarker()
       setCheck(unresolved)
       throw error

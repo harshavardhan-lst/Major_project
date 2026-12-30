@@ -43,3 +43,9 @@ Line numbers refer to the file in each fix commit. All regression tests below us
 - **Reproduced** at `frontend/src/hooks/useSubmission.tsx:37-41` before correction. The client treated every 503 as possibly still processing. A terminal `inference_unavailable` left a pending tab marker after the worker had stopped.
 - **Fix** Clear the pending marker for this explicit 503 failure. Keep the selected photo's idempotency key for an explicit retry. Cancelled waits, unknown outcomes and timeouts still trigger history recovery.
 - **Regression** The partial-pair test in `frontend/src/App.test.tsx` failed on a stale marker and passed after correction. `test_paging_stop_clears_progress_and_retry_saves_once` in `tests/test_bvdi_api.py` injects the guard error in a temporary workspace and verifies the backend cleans up, hides private details and saves one report on retry. No guard changes.
+
+## 8. Unreadable upload success discarded recovery
+
+- **Reproduced** at `frontend/src/hooks/useSubmission.tsx:30-43` before correction. Truncated JSON with HTTP 201 cleared the recovery marker. A missing report surfaced a JavaScript property error. An invalid ID caused navigation to an invalid route.
+- **Fix** Check for a report UUID before clearing the marker. Show a safe response error and offer history recovery for undecodable success responses. Do not automatically resubmit the upload.
+- **Regression** All three cases in `frontend/src/App.test.tsx` test `recovers through history after an unreadable success body` failed before correction and passed afterward, with one POST per case.

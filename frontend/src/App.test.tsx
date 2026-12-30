@@ -433,6 +433,28 @@ describe('inspection workspace', () => {
     }
   })
 
+  it.each(['{"report":', '{}', '{"report":{"inspection_id":"bad"}}'])('recovers through history after an unreadable success body %s', async body => {
+    const marker = 'inspection-pending-' + session.user.user_id
+    vi.spyOn(upload, 'inspectFile').mockResolvedValue([640, 360])
+    vi.stubGlobal('URL', Object.assign(class extends URL {}, { createObjectURL: () => 'blob:fixture', revokeObjectURL: vi.fn() }))
+    const send = vi.fn().mockImplementation(async () => new Response(body, { status: 201 }))
+    vi.stubGlobal('fetch', send)
+    try {
+      open('/inspections/new')
+      const file = new File(['synthetic'], 'interrupted.png', { type: 'image/png' })
+      fireEvent.change(await screen.findByLabelText('Select bridge image'), { target: { files: [file] } })
+      await screen.findByText(file.name)
+      fireEvent.click(screen.getByRole('button', { name: /Analyze bridge/i }))
+      const error = await screen.findByRole('alert')
+      expect(error.textContent).toContain('unexpected response')
+      expect(sessionStorage.getItem(marker)).toBeTruthy()
+      expect(screen.getByRole('heading', { name: /Check recent reports/ })).toBeTruthy()
+      expect(send).toHaveBeenCalledTimes(1)
+    } finally {
+      sessionStorage.removeItem(marker)
+    }
+  })
+
   it('cancels the browser wait and retries the same selection with its original key', async () => {
     vi.spyOn(upload, 'inspectFile').mockResolvedValue([640, 360])
     const create = vi.spyOn(api, 'create').mockImplementationOnce((_file, signal) => new Promise((_resolve, reject) => {
