@@ -76,12 +76,6 @@
 .bv-results .priority-lines { margin-bottom: 0; }
 .bv-results .priority-lines p { color: var(--ink); font-size: 14px; }
 .bv-actions { border-top: 1px solid var(--border); padding-top: 15px; }
-@media (max-width: 480px) {
-  .bv-fields { grid-template-columns: 1fr; }
-  .bv-actions .btn { width: 100%; }
-  .bv-observations input[type=text], .bv-observations select { font-size: 16px; }
-  .bv-grade span:last-child { margin-left: 0; }
-}
 @media print {
   .page-stack:has(> .bv-review) > :not(.bv-review), .bv-toolbar, .bv-sliders, .bv-legend, .bv-actions,
   .bv-automated, .bv-review > fieldset, .bv-review > div:has(> h2), .bv-checks { display: none !important; }

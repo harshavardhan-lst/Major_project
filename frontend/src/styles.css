@@ -490,6 +490,10 @@ details.content-panel[open] > summary { margin-bottom: 14px; }
   .data-table :is(td,th) { padding:7px; }
   .portal-intro h1 span { color:#aa5100; }
   @variant max-small {
+    .bv-fields { grid-template-columns: 1fr; }
+    .bv-actions .btn { width: 100%; }
+    .bv-observations input[type=text], .bv-observations select { font-size: 16px; }
+    .bv-grade span:last-child { margin-left: 0; }
     .data-table, .data-table tbody { display:block; }
     .data-table thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
     .data-table tr { display:block; border:1px solid var(--border); border-radius:10px; margin-block:var(--gap); }
