@@ -95,6 +95,11 @@ it('shows one three-line order and copies only screened fields into an unconfirm
   await screen.findByText('Check the view.')
   expect(document.querySelectorAll('.priority-lines li')).toHaveLength(3)
   expect(document.querySelectorAll('.priority-lines')).toHaveLength(1)
+  // The preliminary order replaces the old conclusion, but must retain its sources.
+  fireEvent.click(screen.getByText('Automated observations and engineering references'))
+  fireEvent.click(screen.getByText('Technical evidence and engineering references'))
+  expect(screen.getByText('Synthetic guideline')).toBeTruthy()
+  expect(screen.queryByText('Synthetic automated summary')).toBeNull()
   fireEvent.click(screen.getByText('Use screened findings as a draft'))
   await waitFor(() => expect(lastBody().photos[0].findings[0].presence).toBe('present'))
   expect(lastBody().photos[0].findings[0]).toMatchObject({ location: 'upper left', extent: null, effect: null, confirmed: false })

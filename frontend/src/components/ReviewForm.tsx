@@ -1,3 +1,4 @@
+import DataView from './DataView'
 import { Check, Save } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -5,16 +6,14 @@ import { api, errorText } from '../services/api'
 import type { Review, ReviewStatus } from '../types/api'
 import { displayDate, reviewLabels } from '../utils/display'
 import { useResource } from '../hooks/useResource'
-import { BusyLabel, Disclosure, ErrorNotice, LoadingBlock, SectionHeading } from './ui'
+import { BusyLabel, Disclosure, ErrorNotice, SectionHeading } from './ui'
 
 function ReviewHistory({ id }: { id: string }) {
   const [offset, setOffset] = useState(0)
   const load = useCallback((signal: AbortSignal) => api.reviewHistory(id, offset, signal), [id, offset])
   const history = useResource(load)
-  if (history.loading) return <LoadingBlock label="Loading review history" />
-  if (history.error) return <ErrorNotice message={history.error} retry={history.retry} />
-  if (!history.data) return null
-  return <>
+  return <DataView state={history} label="Loading review history" empty={!history.data}>
+    {history.data && <>
     {history.data.length ? <ol className="review-history-list">{history.data.slice(0, 20).map((entry) =>
       <li key={entry.review_id}><strong>{reviewLabels[entry.status]}</strong> · {displayDate(entry.updated_at_utc)}
         <p>{entry.notes || 'No notes recorded.'}</p></li>)}</ol>
@@ -23,7 +22,8 @@ function ReviewHistory({ id }: { id: string }) {
       <button type="button" className="btn btn-secondary btn-small" disabled={offset === 0} onClick={() => setOffset(offset - 20)}>Newer edits</button>
       <button type="button" className="btn btn-secondary btn-small" disabled={history.data.length <= 20} onClick={() => setOffset(offset + 20)}>Older edits</button>
     </div>}
-  </>
+    </>}
+  </DataView>
 }
 
 export default function ReviewForm({ id, initial, onSaved }: { id: string; initial: Review; onSaved: (review: Review) => void }) {

@@ -12,6 +12,22 @@ export class ApiError extends Error {
   }
 }
 
+// Only repeat safe reads. One extra attempt shares the original deadline.
+async function fetchWithRetry(path: string, init: RequestInit, signal: AbortSignal) {
+  const send = () => fetch(path, { ...init, signal, credentials: 'same-origin' })
+  if ((init.method ?? 'GET') !== 'GET') return send()
+  try {
+    const response = await send()
+    if (![502, 503, 504].includes(response.status) || response.headers.has('Retry-After')) return response
+    await response.body?.cancel()
+  } catch (error) {
+    if (!(error instanceof TypeError) || signal.aborted || !navigator.onLine) throw error
+  }
+  await new Promise(resolve => setTimeout(resolve, 250))
+  signal.throwIfAborted()
+  return send()
+}
+
 async function request<T>(path: string, decode: (response: Response) => Promise<T>, init: RequestInit = {}, timeout = 12_000) {
   const deadline = AbortSignal.timeout(timeout)
   const signal = init.signal ? AbortSignal.any([deadline, init.signal]) : deadline
@@ -19,7 +35,7 @@ async function request<T>(path: string, decode: (response: Response) => Promise<
     const headers = new Headers(init.headers)
     const mutation = init.method && !['GET', 'HEAD'].includes(init.method)
     if (mutation && csrfToken) headers.set('X-CSRF-Token', csrfToken)
-    const response = await fetch(`/api${path}`, { ...init, headers, signal, credentials: 'same-origin' })
+    const response = await fetchWithRetry(`/api${path}`, { ...init, headers }, signal)
     if (!response.ok) {
       const body = await response.json().catch(() => null) as { error?: { message?: string; code?: string } } | null
       if (response.status === 404 && response.headers.get('x-vercel-error') === 'NOT_FOUND' && !body?.error?.code) {

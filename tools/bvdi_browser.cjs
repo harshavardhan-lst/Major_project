@@ -494,6 +494,38 @@ async function inspectForward(ids) {
   await page.locator('.bv-order').evaluate(el => el.scrollIntoView({block:'start',behavior:'instant'}))
   await page.screenshot({path: path.join(out,'08-review.png'), animations:'disabled'})
   results.screenshots.push('08-review.png')
+  // Check the untouched order before testing the optional unconfirmed draft.
+  await attempt('Responsive preliminary comparison', async () => {
+    const lines = page.locator('.bv-order li')
+    const expected = results.provisional.AB.result.preliminary.explanation
+    // Keep axe out of worker memory measurements. Audit the restored real view.
+    if (config.replay) {
+      const axe = require.resolve('axe-core/axe.min.js', { paths: [path.resolve('frontend')] })
+      await page.evaluate(fs.readFileSync(axe, 'utf8'))
+      results.accessibility = {}
+    }
+    try {
+      for (const width of [390, 768, 1280]) {
+        await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
+        await page.evaluate(() => document.fonts.ready.then(() => undefined))
+        await shot('08-comparison-' + width)
+        check('comparison fits ' + width, await page.evaluate(() =>
+          document.documentElement.scrollWidth <= innerWidth))
+        check('same three sentences ' + width, expected.length === 3 &&
+          same(await lines.allTextContents(), expected))
+        if (config.replay) {
+          results.accessibility[width] = await page.evaluate(async () =>
+            (await window.axe.run()).violations.map(({ id, nodes }) => ({
+              id, targets: nodes.map(node => node.target),
+            })))
+        }
+      }
+      if (config.replay) check('no axe violations on comparison',
+        Object.values(results.accessibility).every(issues => issues.length === 0))
+    } finally {
+      await page.setViewportSize(desktop)
+    }
+  })
   if (infos) await attempt('Evidence to source mapping and draft', async () => {
     for (const [i, card] of results.provisional.AB.result.preliminary.cards.entries()) {
       const links = page.locator('.bv-links').nth(i)

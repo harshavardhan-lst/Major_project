@@ -1,18 +1,20 @@
+import { lazy, Suspense } from 'react'
 import { Navigate, Outlet, Route, Routes, useOutletContext, useLocation } from 'react-router-dom'
-import { EmptyState, LoadingBlock } from './components/ui'
+import { LoadingBlock } from './components/ui'
 import { useAuth } from './hooks/useAuth'
 import AuthProvider from './layouts/AuthProvider'
 import AppShell from './layouts/AppShell'
-import Landing from './pages/Landing'
-import About from './pages/About'
-import Dashboard from './pages/Dashboard'
-import CompareInspections from './pages/CompareInspections'
-import History from './pages/History'
-import InspectionResult from './pages/InspectionResult'
-import Knowledge from './pages/Knowledge'
-import NewInspection from './pages/NewInspection'
-import { Profile, SignIn } from './pages/Account'
-import Admin from './pages/Admin'
+const Landing = lazy(() => import('./pages/Landing'))
+const About = lazy(() => import('./pages/About'))
+const Dashboard = lazy(() => import('./pages/Dashboard'))
+const CompareInspections = lazy(() => import('./pages/CompareInspections'))
+const History = lazy(() => import('./pages/History'))
+const InspectionResult = lazy(() => import('./pages/InspectionResult'))
+const Knowledge = lazy(() => import('./pages/Knowledge'))
+const NewInspection = lazy(() => import('./pages/NewInspection'))
+const SignIn = lazy(() => import('./pages/Account').then(m => ({ default: m.SignIn })))
+const Profile = lazy(() => import('./pages/Account').then(m => ({ default: m.Profile })))
+const Admin = lazy(() => import('./pages/Admin'))
 import type { Role } from './types/api'
 
 function ProtectedWorkspace() {
@@ -32,7 +34,7 @@ function RoleGate({ role }: { role: Role }) {
 }
 
 export default function App() {
-  return <AuthProvider><Routes>
+  return <AuthProvider><Suspense fallback={<LoadingBlock label="Loading page" />}><Routes>
     <Route path="/login" element={<SignIn key="login" />} />
     <Route path="/register" element={<SignIn register key="register" />} />
     <Route element={<ProtectedWorkspace />}>
@@ -47,7 +49,7 @@ export default function App() {
       <Route path="/account" element={<Profile />} />
       <Route path="/knowledge" element={<Knowledge />} />
       <Route path="/about" element={<About />} />
-      <Route path="*" element={<EmptyState title="Page not found" description="Choose a destination in the workspace navigation." />} />
+      <Route path="*" element={<section><h1>Page not found</h1><p>Choose a destination in the workspace navigation.</p></section>} />
     </Route>
-  </Routes></AuthProvider>
+  </Routes></Suspense></AuthProvider>
 }

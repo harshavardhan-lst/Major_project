@@ -6,7 +6,8 @@ import type { ComparisonFinding, InspectionComparison } from '../../types/api'
 import { damageClasses, type BvdiInputs, type BvdiResult, type Diagnostics, type Pair, type Photo, type SavedBvdi } from '../../types/bvdi'
 import { displayDate, labelText, shortId } from '../../utils/display'
 import { VisualReview } from '../VisualReview'
-import { ErrorNotice, LoadingBlock, SeverityBadge } from '../ui'
+import DataView from '../DataView'
+import { ErrorNotice, SeverityBadge } from '../ui'
 import { DiagnosticViewer } from './DiagnosticViewer'
 import { EvidenceLinks, EvidenceOrder, prepareDraft } from './EvidenceOrder'
 import { description, intervalText, newFinding, Observations } from './Observations'
@@ -57,10 +58,14 @@ type Props = { comparison: InspectionComparison; children: ReactNode; technical?
 export function BvdiReview({ comparison, children, technical }: Props) {
   const load = useCallback((signal: AbortSignal) => loadReview(comparison.inspections, signal), [comparison])
   const review = useResource(load)
-  if (review.loading) return <><LoadingBlock label="Loading candidate regions and saved review" />{children}</>
-  if (review.error) return <><ErrorNotice message={`BVDI review unavailable. ${review.error}`} retry={review.retry} />{children}</>
-  if (!review.data) return <>{children}<VisualReview comparison={comparison} /></>
-  return <Workspace comparison={comparison} technical={technical} {...review.data}>{children}</Workspace>
+  return <>
+    <DataView label="Loading candidate regions and saved review"
+      state={{ ...review, error: review.error && 'BVDI review unavailable. ' + review.error }}
+      empty={!review.data} placeholder={<>{children}<VisualReview comparison={comparison} /></>}>
+      {review.data && <Workspace comparison={comparison} technical={technical} {...review.data}>{children}</Workspace>}
+    </DataView>
+    {(review.loading || review.error) && children}
+  </>
 }
 
 function initialize(reports: Pair<ComparisonFinding>, diagnostics: Pair<Diagnostics>, saved: SavedBvdi | null) {
