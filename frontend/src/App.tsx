@@ -1,6 +1,6 @@
 import { lazy, Suspense } from 'react'
 import { Navigate, Outlet, Route, Routes, useOutletContext, useLocation } from 'react-router-dom'
-import { EmptyState, LoadingBlock } from './components/ui'
+import { LoadingBlock } from './components/ui'
 import { useAuth } from './hooks/useAuth'
 import AuthProvider from './layouts/AuthProvider'
 import AppShell from './layouts/AppShell'
@@ -49,7 +49,7 @@ export default function App() {
       <Route path="/account" element={<Profile />} />
       <Route path="/knowledge" element={<Knowledge />} />
       <Route path="/about" element={<About />} />
-      <Route path="*" element={<EmptyState title="Page not found" description="Choose a destination in the workspace navigation." />} />
+      <Route path="*" element={<section><h1>Page not found</h1><p>Choose a destination in the workspace navigation.</p></section>} />
     </Route>
   </Routes></Suspense></AuthProvider>
 }

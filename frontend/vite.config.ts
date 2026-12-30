@@ -16,7 +16,10 @@ export default defineConfig(({ mode }) => {
           codeSplitting: {
             groups: [
               { name: 'react-runtime', test: /node_modules[\\/](react-dom|react|scheduler)[\\/]/ },
-              { name: 'charts', test: /node_modules[\\/]recharts[\\/]/, maxSize: 360000 },
+              // Keep selector cycles intact when splitting the lazy dashboard.
+              { name: 'chart-utils', test: /node_modules[\\/](?:d3-[^\\/]+|victory-vendor|es-toolkit|@reduxjs|redux|immer|reselect|react-redux|lodash)[\\/]/ },
+              { name: 'chart-state', test: /recharts[\\/]es6[\\/]state[\\/]/ },
+              { name: 'charts', test: /node_modules[\\/]recharts[\\/]/ },
             ],
           },
         },
