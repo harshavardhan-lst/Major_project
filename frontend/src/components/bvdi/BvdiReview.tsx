@@ -91,6 +91,20 @@ function initialize(reports: Pair<ComparisonFinding>, diagnostics: Pair<Diagnost
   return { inputs, restored }
 }
 
+function downloadComparison(result: BvdiResult, reports: Pair<ComparisonFinding>, diagnostics: Pair<Diagnostics>) {
+  const data = {
+    schema: 'bridgeinspect-comparison-v1', provisional: true, requires_engineer_approval: true,
+    assessment: result, inspections: reports,
+    candidates: diagnostics.map(info => info.diagnostic?.classes ?? null),
+  }
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = 'BridgeInspect_comparison.json'
+  link.click()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
 function Workspace({ comparison, diagnostics, saved, children, technical }: Props & {
   diagnostics: Pair<Diagnostics>; saved: SavedBvdi | null
 }) {
@@ -154,8 +168,22 @@ function Workspace({ comparison, diagnostics, saved, children, technical }: Prop
         <p>Bridge Visual Damage Index · Provisional research rubric for visual inspection</p></div>
       <strong className="bv-status">{status}</strong>
     </header>
+    {result && <div className="inline-actions bv-actions">
+      <button className="btn btn-primary" onClick={() => window.print()}>Print / Save PDF</button>
+      <button className="btn btn-secondary" onClick={() => downloadComparison(result, reports, diagnostics)}>Download comparison JSON</button>
+    </div>}
     {order && result && <>
       <EvidenceOrder value={order} />
+      {order.field_check && <div className="bv-row">
+        <strong>Bridge {order.field_check.side} &middot; {order.field_check.question}</strong>
+        <button type="button" className="btn btn-secondary" onClick={() => {
+          const group = document.querySelector<HTMLElement>(
+            `[data-finding="${order.field_check?.side}_exposed_reinforcement"]`)
+          const section = group?.closest('details')
+          if (section) section.open = true
+          group?.querySelector<HTMLElement>('[data-check="presence"]')?.focus()
+        }}>Verify or correct observations</button>
+      </div>}
       <ComparisonPrint order={order} result={result} inputs={inputs} diagnostics={diagnostics} />
     </>}
     {saved && !initial.restored && <p className="bv-note">New suggestions need review. Prior confirmations have been cleared for the affected photo.</p>}
@@ -169,7 +197,7 @@ function Workspace({ comparison, diagnostics, saved, children, technical }: Prop
           </header>
           <DiagnosticViewer id={report.inspection_id} side={sides[i]} info={info} />
           <div className="bv-auto">
-            <div className="bv-row"><strong>Automated observations</strong><SeverityBadge level={report.level} /></div>
+            <strong>Automated observations</strong>
             <p>Screened findings · {info.supported.map(labelText).join(', ') || 'None recorded'}</p>
             {info.suggested.some(k => !info.supported.includes(k)) && <p>Unresolved · {info.suggested.filter(k => !info.supported.includes(k)).map(labelText).join(', ')}</p>}
             {(info.component || info.location) && <p>Model location · {[info.component, info.location].filter(Boolean).join(' · ')}</p>}
@@ -177,7 +205,7 @@ function Workspace({ comparison, diagnostics, saved, children, technical }: Prop
           {order && <EvidenceLinks card={order.cards[i]} />}
           <div className="bv-row"><strong>Provisional severity</strong>
             {assessment ? <SeverityBadge level={assessment.grade} /> : 'Pending'}</div>
-          <p>Severity interval · {intervalText(assessment?.interval)}</p>
+          {assessment?.interval && <p>Severity interval · {intervalText(assessment.interval)}</p>}
           <p>{!photos[i].findings.length ? 'No findings entered' :
             photos[i].findings.every(item => item.confirmed) ? 'Observations reviewed' : 'Review pending'}
             {assessment && (!order || confirmed) && (assessment.missing.length ? ' · Missing ' + assessment.missing.join(', ') : ' · Evidence complete')}</p>
@@ -249,7 +277,7 @@ function Workspace({ comparison, diagnostics, saved, children, technical }: Prop
           onClick={() => void save()}>{saving ? 'Saving…' : 'Save reviewed assessment'}</button>
         <Link className="btn btn-secondary" to="/inspections">Open inspection history</Link>
         <Link className="btn btn-secondary" to="/inspections/new">Start new inspection</Link>
-        <button className="btn btn-secondary" disabled={!result} onClick={() => window.print()}>Print report</button>
+
       </div>
       <p>Saving keeps the automated reports unchanged. To reopen a saved review, compare the same inspections in the same order.</p>
     </section>

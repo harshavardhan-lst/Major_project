@@ -87,12 +87,15 @@ export interface EvidenceCard {
   unresolved: Damage[]
   rows: {
     damage: Damage; screened: boolean; detector: string | null; region: string | null
-    cue: string | null; conflict: boolean; note: string | null; location: string | null
+    display_cue?: string | null; candidate_zone?: string | null; reported_zone?: string | null; cue: string | null; conflict: boolean; note: string | null; location: string | null
     extent: string | null; effect: string | null; features: string[]; attribute_evidence: string | null
   }[]
   guidance: { damage: Damage; locator: string; url: string; title: string; check: string; excerpt: string }[]
 }
 export interface Preliminary {
+  field_check?: {
+    side: 'A' | 'B'; protocol: string; section: string; question: string; action: string; limitation: string
+  } | null
   version: string
   outcome: BvdiResult['priority']
   basis: 'engineer' | 'screened_model'

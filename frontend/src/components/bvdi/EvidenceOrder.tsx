@@ -9,15 +9,21 @@ export const titles = {
 }
 
 export function EvidenceOrder({ value }: { value: Preliminary }) {
+  const check = value.field_check
   return <section id="inspection-order" aria-label="Preliminary inspection order" className="panel content-panel bv-order">
     <div className="bv-row">
-      <strong>Preliminary inspection order</strong>
+      <strong>{check ? 'Preliminary field check' : 'Preliminary inspection order'}</strong>
       <span className="bv-status">{value.basis === 'engineer' ? 'Reviewed observations' : 'Screened model findings'}</span>
     </div>
     <div role="status">
-      <h2>{titles[value.outcome]}</h2>
+      <h2>{check ? 'Bridge ' + check.side + ' first for a steel check' : titles[value.outcome]}</h2>
       <ol className="priority-lines">{value.explanation.map((line, i) => <li key={i}>{line}</li>)}</ol>
     </div>
+    {check && <div className="bv-note">
+      <strong>Verify on site</strong> &middot; {check.action}
+      <p>{check.protocol} &sect; {check.section} describes the check. The suggested order is experimental.</p>
+      <p>Overall priority &middot; {titles[value.outcome]}. {check.limitation}</p>
+    </div>}
     <small>Provisional visual comparison · Engineer approval required · No structural safety rating</small>
   </section>
 }
@@ -25,10 +31,13 @@ export function EvidenceOrder({ value }: { value: Preliminary }) {
 export function EvidenceLinks({ card }: { card: EvidenceCard }) {
   return <>
     <p>Qwen view · {labelText(card.view ?? 'unknown')}{card.range && ' · Comparison range ' + card.range.join(' to ')}</p>
-    {card.rows.filter(row => row.screened && row.cue).map(row =>
-      <p key={row.damage}><strong>{labelText(row.damage)}</strong> &middot; {row.cue}
-        {row.conflict && ' (conflicting evidence)'}</p>)}
-    {card.gap && <p className="bv-note">Needed for comparison · {card.gap}</p>}
+    {card.rows.some(row => row.screened && row.candidate_zone) && <p>
+      <strong>Candidate regions</strong> &middot; {card.rows.filter(row => row.screened && row.candidate_zone)
+        .map(row => labelText(row.damage) + ' (' + row.candidate_zone + ')').join(', ')}
+    </p>}
+    {card.rows.filter(r => r.note && r.detector === 'no').map(row =>
+      <p key={row.damage} className="bv-note">{labelText(row.damage)} &middot; Detector and visual description disagree.</p>)}
+    {card.gap && <p className="bv-note">To assess the full view · {card.gap}</p>}
     <details className="bv-details bv-links">
       <summary>Evidence and field checks ({card.guidance.length} matched)</summary>
       {card.rows.map(row => {
@@ -36,7 +45,9 @@ export function EvidenceLinks({ card }: { card: EvidenceCard }) {
         return <section key={row.damage}>
           <strong>{labelText(row.damage)} · {row.screened ? 'Screened by software' : 'Unconfirmed'}</strong>
           <p>Qwen · {row.detector ?? 'unknown'} · SegFormer · {row.region ?? 'no retained region'}</p>
-          {!row.screened && row.cue && <p>{row.cue}</p>}
+          {row.display_cue && <p>{row.display_cue}</p>}
+          {row.reported_zone && <p>Model position cue &middot; {row.reported_zone}</p>}
+          {row.candidate_zone && <p>Segmentation peak &middot; {row.candidate_zone} (image coordinates only)</p>}
           {row.note && <p>{row.note}</p>}
           {row.conflict && <p>Conflicting observations</p>}
           {row.screened && <>

@@ -25,9 +25,13 @@ export function ComparisonPrint({ order, result, inputs, diagnostics }: {
 
   return createPortal(<article className="bv-print">
     <header>BRIDGEINSPECT AI &nbsp; / &nbsp; PHOTO COMPARISON</header>
-    <h1>Preliminary order &middot; {titles[order.outcome]}</h1>
+    <h1>{order.field_check ? 'Bridge ' + order.field_check.side + ' first for a steel check'
+      : 'Preliminary order  - ' + titles[order.outcome]}</h1>
     <p>{order.basis === 'engineer' ? 'Engineer-reviewed observations' : 'Automated screening only'} &middot; {result.version}</p>
     <ol>{order.explanation.map((line, i) => <li key={i}>{line}</li>)}</ol>
+    {order.field_check && <p><strong>Experimental field check only.</strong> {order.field_check.action}
+      {' '}{order.field_check.protocol} &sect; {order.field_check.section} covers the check, not the ranking.
+      {' '}Overall priority &middot; {titles[order.outcome]}. {order.field_check.limitation}</p>}
     <p><strong>Provisional. Engineer approval required.</strong> The comparison describes visible conditions only.
       It does not establish structural safety or authorize maintenance.</p>
     {order.cards.map((card, i) => {
@@ -62,7 +66,9 @@ export function ComparisonPrint({ order, result, inputs, diagnostics }: {
       {card.rows.map(row => <div className="bv-item" key={row.damage}>
         <strong>{labelText(row.damage)} &middot; {row.conflict ? 'Conflicting' : row.screened ? 'Screened' : 'Unconfirmed'}</strong>
         <p>Detector &middot; {row.detector || 'unknown'} &nbsp; / &nbsp; Region &middot; {row.region || 'none retained'}</p>
-        {row.cue && <p>{row.cue}</p>}
+        {row.display_cue && <p>{row.display_cue}</p>}
+        {row.candidate_zone && <p>Candidate mask peak &middot; {row.candidate_zone} in the photo</p>}
+        {row.reported_zone && <p>Model position cue &middot; {row.reported_zone}</p>}
         {row.note && <p>{row.note}</p>}
         {row.screened && <p>Location &middot; {row.location || 'unknown'} &nbsp; Spread &middot; {row.extent || 'unknown'}
           &nbsp; Effect &middot; {row.effect || 'unknown'}</p>}

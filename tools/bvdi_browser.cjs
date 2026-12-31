@@ -342,8 +342,15 @@ async function provisional(order, ids, offset) {
     threeLines(result.explanation) && result.version && result.rules.length)
   const panel = page.locator('.bv-results')
   const orderPanel = page.locator('.bv-order')
-  await orderPanel.getByRole('heading', { name: /Insufficient evidence/i }).waitFor()
   const preliminary = result.preliminary
+  const heading = preliminary.field_check ? 'Bridge ' + preliminary.field_check.side + ' first for a steel check' : 'Insufficient evidence'
+  await orderPanel.getByRole('heading', { name: heading, exact: true }).waitFor()
+  if (order === 'BA') {
+    const prior = results.provisional.AB.result.preliminary.field_check
+    check('same physical field check on reversal', prior
+      ? preliminary.field_check?.side === (prior.side === 'A' ? 'B' : 'A')
+      : !preliminary.field_check)
+  }
   check(order + ' preview UI', preliminary.outcome === 'INSUFFICIENT' &&
     same(await orderPanel.locator('li').allTextContents(), preliminary.explanation) &&
     preliminary.explanation.every(line => /^[^.!?]+\.$/.test(line)) &&
@@ -483,6 +490,14 @@ async function inspectForward(ids) {
   results.screenshots.push('08-review.png')
   // Export the same comparison that the portal prints, without editing any observation.
   await attempt('Printable assessment', async () => {
+    const download = page.waitForEvent('download')
+    await button('Download comparison JSON').click()
+    const file = await download
+    const exported = JSON.parse(fs.readFileSync(await file.path(), 'utf8'))
+    check('pair JSON matches both inspections', exported.requires_engineer_approval &&
+      same(exported.inspections.map(r => r.inspection_id), ids) &&
+      same(exported.assessment.preliminary, results.provisional.AB.result.preliminary))
+    await file.saveAs(path.join(out, 'BridgeInspect_comparison.json'))
     const pdf = await page.pdf({ path: path.join(out,'BridgeInspect_Report.pdf'), format: 'A4',
       printBackground: true, displayHeaderFooter: true, headerTemplate: '<span></span>',
       footerTemplate: '<div style="width:100%;text-align:center;font-size:9px">BridgeInspect AI &nbsp; / &nbsp; Provisional &nbsp; / &nbsp; Engineer review required &nbsp; / &nbsp; <span class="pageNumber"></span></div>' })
@@ -528,6 +543,13 @@ async function inspectForward(ids) {
           row.screened && row.damage === r.damage && row.cue)))
     }
     await shot('08-evidence')
+    const task = results.provisional.AB.result.preliminary.field_check
+    if (task) {
+      await button('Verify or correct observations').click()
+      check('field check focuses the correct bar observation', await page.evaluate(side =>
+        document.activeElement.closest('[data-finding]')?.dataset.finding === side + '_exposed_reinforcement' &&
+        document.activeElement.dataset.check === 'presence', task.side))
+    }
     const count = results.provisional.AB.result.preliminary.cards.flatMap(c => c.rows).filter(r => r.screened && !r.conflict).length
     if (count) {
       check('draft has no confirmations', await page.locator('.bv-review input:checked:not(.bv-legend input)').count() === 0 &&
