@@ -6,7 +6,7 @@
 
 [Final working build, testing and limitations](docs/engineering/final-working-build.md)
 
-**Current review build** · [Evidence-based inspection order, architecture and source mapping](docs/engineering/evidence-priority.md)
+**Current review build** · [Visual triage, measured results and limitations](docs/engineering/visual-triage.md) · [Evidence-based inspection order and source mapping](docs/engineering/evidence-priority.md)
 
 On the prepared Windows workstation, start the built site from the project root.
 
@@ -19,7 +19,9 @@ if ($LASTEXITCODE) { throw 'Frontend build failed' }
 Open [the engineer login](http://127.0.0.1:8000/login). Choose **New inspection** and upload two different photographs.
 The BVDI workspace displays a three-sentence preliminary comparison, diagnostic masks and field checks.
 Screened suggestions appear in a clearly labelled draft. Check or correct them, confirm comparable views
-where appropriate, and use **Print report** for a PDF with the comparison and field references.
+where appropriate, and use **Print / Save PDF** or **Download comparison JSON** for a private copy.
+When the overall condition order is unresolved, the portal can separately suggest where to verify possible
+metal loss on exposed reinforcing bars. This experimental suggestion applies only to that field check.
 An earlier review can be suggested only when the supported ranges cannot reverse or tie and all other
 comparison gates pass. Matching complete reviewed grades can give comparable priority. Uncertainty remains
 visible. An engineer makes the decision.
