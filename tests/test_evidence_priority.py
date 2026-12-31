@@ -131,6 +131,59 @@ class EvidencePriorityTests(TestCase):
         self.assertIsNone(screen["cards"][0]["gap"])
         self.assertIn("material change",screen["cards"][1]["gap"])
 
+    def test_display_cue_does_not_claim_structural_effect_or_finish_clipped_text(self):
+        from src.bridge_inspection.priority import display_cue
+        self.assertEqual(display_cue("A line on the pier, indicating stress"), "A line on the pier")
+        self.assertIsNone(display_cue("Rusted bars with the t1"))
+        self.assertIsNone(display_cue("Evidence of structural failure"))
+        self.assertEqual(display_cue("Rust on steel bars"), "Rust on steel bars")
+
+    def test_field_task_is_reversible_and_never_grades_or_overrides_review(self):
+        from src.bridge_inspection.priority import field_check
+        def bundle(steel):
+            labels = ["corrosion", "exposed_reinforcement"] if steel else ["crack"]
+            rows = [dict(damage=k, candidate_zone="lower right", screened=True, conflict=False, note=None, region="detector + mask",
+                         effect=None, extent=None, cue="rust on the steel reinforcing bars") for k in labels]
+            card = dict(view="limited", unresolved=[], rows=rows, component="concrete column",
+                        guidance=[dict(damage=labels[-1], source_id="fhwa-ltbp-structural-concrete-spalls",
+                          url="https://www.fhwa.dot.gov/publications/research/infrastructure/structures/ltbp/16007/048.cfm")])
+            s = sample()
+            s.run_kind, s.inference_mode = "model", "local_cpu_validation"
+            s.target_review.predictions = {k: "yes" if k in labels else "no" for k in s.target_review.predictions}
+            s.vision.attempts = [NS(prompt_variant="blind_survey", status="parsed",
+                raw_response='{"ambiguous":false,"view":"limited","corrosion":{"region":"lower"},'
+                             '"exposed_reinforcement":{"region":"lower"}}')]
+            mask = dict(method="qwen_gate", pairwise_overlap=[dict(classes=labels, intersection_pixels=5)])
+            draft = photo(*(finding(None,None,id=k, damage=k, presence="unresolved",location="",confirmed=False)
+                            for k in labels), visibility="unknown")
+            return s, mask, card, draft
+
+        def screen(x, y):
+            reports, masks, cards, photos = zip(x, y)
+            inputs = Review(photos=photos, comparable=False, confirmed=False, save=False)
+            return field_check(reports, masks, cards, inputs)
+        a, b = bundle(True), bundle(False)
+        self.assertEqual(screen(a,b), "A")
+        self.assertEqual(screen(b,a), "B")
+        self.assertIsNone(screen(a,a))
+        self.assertIsNone(screen(b,b))
+        for invalid in ["no rust on reinforcing bars", "rust on a railing near steel bars",
+                        "rusted bars or pipes", "painted bars with rust", "the concrete has stains"]:
+            x = bundle(True)
+            x[2]["rows"][0]["cue"] = invalid
+            self.assertIsNone(screen(x,b))
+        for change in (lambda x: x[1].update(pairwise_overlap=[]),
+                       lambda x: x[2].update(guidance=[]),
+                       lambda x: x[2]["rows"][0].update(candidate_zone="upper left"),
+                       lambda x: x[2].update(unresolved=["crack"]),
+                       lambda x: x[2]["rows"][0].update(conflict=True),
+                       lambda x: x[2].update(component="concrete wall"),
+                       lambda x: x[3].update(visibility="poor"),
+                       lambda x: setattr(x[0].vision.attempts[0], "raw_response", "{}")):
+            x = bundle(True)
+            change(x)
+            self.assertIsNone(screen(x,b))
+
     def test_probe_reuse_withholds_on_failed_switch(self):
         for failed in (False,True):
             job = InspectionJob.__new__(InspectionJob)

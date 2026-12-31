@@ -1,4 +1,7 @@
 """Preliminary photo-review order. Never writes a grade or a reviewer observation."""
+import json
+import re
+
 from .bvdi import EFFECT, EXTENT, GRADES, LABELS, interval, names
 from .retrieval.scope import PROTOCOLS, applicable
 from .vision.refined import evidence_by_damage, uncertainty_scopes
@@ -15,6 +18,28 @@ PLAIN = dict(crack="cracks", corrosion="rust", spalling="missing concrete",
 
 def join(items):
     return ", ".join(items[:-1]) + " and " + items[-1] if len(items) > 1 else items[0]
+
+
+def display_cue(cue):
+    """Do not present inferred causes or a visibly truncated reply as field evidence."""
+    if not cue:
+        return None
+    if re.search(r"\b(?:and|or|with|the|a|an|of|to|in|on)(?:\s+[a-z]\d*)?[. ]*$", cue, re.I):
+        return None
+    visual = re.split(r",\s*(?:indicating|suggesting|implying|caused by|due to)\b", cue, flags=re.I)[0]
+    if re.search(r"\b(?:stress|capacity|structural|unsafe|safe|collapse|failure|imminent|load-bearing)\b", visual, re.I):
+        return None
+    return visual.strip()
+
+
+def reported_zone(cue):
+    """Quoted position only. Never used as a measured extent or a confirmed location."""
+    zones = re.findall(
+        r"\b(?:upper|lower|middle|central|top|bottom|left|right|centre|center|base)"
+        r"(?: (?:left|right|section|portion|side|edge|corner))? of (?:the |a )?"
+        r"(?:pillar|column|pier|beam|girder|deck|wall|abutment|surface|image|frame)\b",
+        cue or "", re.I)
+    return zones[0] if len(set(z.lower() for z in zones)) == 1 else None
 
 
 def consolidate(report, retrieval, diagnostic):
@@ -39,7 +64,7 @@ def consolidate(report, retrieval, diagnostic):
         if not supported and (positive or predictions.get(label) == "uncertain" or label in obs.damage_types):
             unresolved.add(label)
         layer = (diagnostic or {}).get("classes", {}).get(label, {})
-        if label not in unresolved and not supported and not layer.get("pixels"):
+        if label not in unresolved and label not in notes and not supported and not layer.get("pixels"):
             continue
         attr = f.visual_attributes if supported else None
         conflict = bool(f and any("conflict" in rule or "mixed_damage" in rule
@@ -56,10 +81,16 @@ def consolidate(report, retrieval, diagnostic):
             # the finding. Keep its cue visible without pre-filling that site.
             if location == attr.location:
                 location = None
-        rows.append(dict(damage=label, screened=supported, detector=predictions.get(label),
+        peak = (layer.get("peak") or {}).get("region") if layer.get("supported") else None
+        raw = cues.get(label) if supported else None
+        visual = display_cue(raw)
+        if raw and not visual:
+            note = (note or "") + " Incomplete or interpretive model wording withheld. Verify visually."
+        rows.append(dict(damage=label, candidate_zone=peak, display_cue=visual, screened=supported, detector=predictions.get(label),
                          cue=cues.get(label) if supported else None, conflict=conflict, note=note,
                          region=("detector + mask" if layer.get("supported") else "mask only")
                          if layer.get("pixels") else None,
+                         reported_zone=reported_zone(visual) if supported and not conflict else None,
                          location=location,
                          extent=extent, effect=effect, attribute_evidence=attr.evidence if attr else None,
                          features=list(attr.physical_observations) if attr else []))
@@ -82,6 +113,8 @@ def consolidate(report, retrieval, diagnostic):
                          "in the field if applicable (§ 3.5.5)")
             links.append(dict(damage=label, source_id=r.source_id, locator=r.locator, url=r.source_url,
                               title=r.title, excerpt=r.excerpt, check=check))
+    # Follow the evidence rows, even when the catalog uses a different source order.
+    links.sort(key=lambda ref: tuple(LABELS).index(ref["damage"]))
     return dict(component=component, view=target.view_quality if target else None, rows=rows,
                 unresolved=sorted(unresolved & LABELS.keys()), guidance=links, uncertainty=obs.uncertainty_reason,
                 model_ready=bool(target and obs.response_status == "parsed" and not unresolved
@@ -188,6 +221,96 @@ def bounds_for(card, review, draft):
     return tuple(max(values) for values in zip(*bounds)), None
 
 
+_BAR = r"(?:rebar|(?:steel |metal )?(?:reinforcing |reinforcement )?bars?)"
+_OXIDE = r"(?:rust(?:ed|ing|y)?|corro(?:ded|sion|ding)|oxidi[sz]ed)"
+_BAR_RUST = re.compile(
+    rf"\b(?:{_OXIDE} (?:on (?:the )?)?{_BAR}|{_BAR}(?:,? which)? (?:is|are|with|show|showing) (?:visible )?{_OXIDE})\b", re.I)
+_DOUBT = re.compile(
+    r"\b(?:no|not|without|never|cannot|uncertain|unclear|might|could|possibly|possible|may|"
+    r"stain\w*|paint\w*|railing\w*|scaffold\w*|pipe\w*|shadow\w*|instead|or|unlikely|free)\b", re.I)
+_MEMBER = re.compile(r"\b(pillar|column|pier|abutment|beam|girder|wall|footing)\b", re.I)
+
+
+def check_candidate(report, mask, card, draft):
+    """Eligibility for a specific field task only. Do not infer section loss or overall risk."""
+    if (getattr(report, "run_kind", None) != "model" or report.inference_mode != "local_cpu_validation"
+            or card["view"] not in {"clear", "limited"} or card["unresolved"]
+            or draft.visibility != "unknown" or not mask or mask.get("method") != "qwen_gate"
+            or any(f.presence != "unresolved" or f.confirmed or f.contradictory or f.location
+                   or f.extent or f.effect for f in draft.findings)):
+        return None
+    rows = {r["damage"]: r for r in card["rows"] if r["screened"]}
+    if (not rows or set(rows) != {f.damage for f in draft.findings}
+            or any(r["conflict"] or r["region"] != "detector + mask" for r in rows.values())
+            or any(r["note"] and r.get("detector") == "no" and r["damage"] in
+                   {"corrosion", "exposed_reinforcement"} for r in card["rows"])
+            or set(report.target_review.predictions) != set(LABELS)
+            or {k for k, v in report.target_review.predictions.items() if v == "yes"} != set(rows)):
+        return None
+    parts = _MEMBER.findall(card["component"] or "")
+    if len(parts) != 1:
+        return None
+    member = parts[0].lower()
+    if member in {"pillar", "column"}:
+        member = "column"
+    surveys = [a for a in report.vision.attempts if a.prompt_variant == "blind_survey"]
+    if len(surveys) != 1 or surveys[0].status != "parsed":
+        return None
+    try:
+        survey = json.loads(surveys[0].raw_response)
+    except (TypeError, ValueError):
+        return None
+    if not isinstance(survey, dict) or survey.get("ambiguous") is not False or survey.get("view") != card["view"]:
+        return None
+    linked = {ref["damage"] for ref in card["guidance"]}
+    steel = {"corrosion", "exposed_reinforcement"}
+    if not steel.intersection(rows):
+        # Unknown or competing steel indications cannot serve as a negative comparator.
+        if any(report.target_review.predictions[k] != "no" for k in steel) or not rows.keys() <= linked:
+            return None
+        if any(r["note"] or re.search(r"\b(?:displac\w*|offset|separat\w*|shift\w*|buckl\w*|deform\w*|loose|falling)\b",
+                         r["cue"], re.I) or r["effect"] == "pronounced" or r["extent"] == "widespread"
+               for r in rows.values()):
+            return None
+        return member, False
+    if not steel <= rows.keys() or not rows.keys() - {"corrosion"} <= linked:
+        return None
+    # The member protocol covers a field check on exposed reinforcement, not a
+    # generic steel-girder rule or a claim that steel has already been lost.
+    if not any(ref["damage"] == "exposed_reinforcement" and
+               ref["source_id"] == "fhwa-ltbp-structural-concrete-spalls" and
+               ref["url"] == "https://www.fhwa.dot.gov/publications/research/infrastructure/structures/ltbp/16007/048.cfm"
+               for ref in card["guidance"]):
+        return None
+    zones = set()
+    for label in steel:
+        region = survey.get(label)
+        if not isinstance(region, dict) or not isinstance(region.get("region"), str):
+            return None
+        if region["region"] not in (rows[label].get("candidate_zone") or "").split():
+            return None
+        zones.add(region["region"])
+        cue = rows[label]["cue"]
+        if (rows[label]["note"] or display_cue(cue) != cue or
+                _DOUBT.search(cue) or not _BAR_RUST.search(cue)):
+            return None
+    if len(zones) != 1 or not zones <= {"upper", "middle", "lower", "left", "right", "center"}:
+        return None
+    if not any(set(o["classes"]) == steel and o["intersection_pixels"] > 0
+               for o in mask.get("pairwise_overlap", ())):
+        return None
+    return member, True
+
+
+def field_check(reports, masks, cards, inputs):
+    if inputs.confirmed:
+        return None
+    a, b = [check_candidate(*args) for args in zip(reports, masks, cards, inputs.photos, strict=True)]
+    if not a or not b or a[0] != b[0] or a[1] == b[1]:
+        return None
+    return "A" if a[1] else "B"
+
+
 def preliminary(reports, retrievals, masks, inputs, bvdi):
     cards, lines, issues, bounds = [], [], {}, []
     positions = {}
@@ -250,5 +373,21 @@ def preliminary(reports, retrievals, masks, inputs, bvdi):
                     break
         if not any(c["gap"] for c in cards):
             reason = "The ranges coincide, so verify the outstanding observations before treating the bridges as comparable."
-    return dict(version="relative-ci-1", basis="engineer" if inputs.confirmed else "screened_model",
+    # A focused verification queue is independent of the BVDI condition comparison.
+    # It may only answer where to verify this specific mechanism, never which bridge is worse.
+    check = None
+    if (outcome == "INSUFFICIENT" and issues and not conflict
+            and all(len(x) <= 1 for x in positions.values())):
+        check = field_check(reports, masks, cards, inputs)
+    verification = None
+    if check:
+        verification = dict(
+            side=check, protocol="FLD-DC-VIC-004", section="3.5.5",
+            question="Is the rust on exposed reinforcing bars in the concrete member?",
+            action="Verify exposed bars on site and measure any metal loss where applicable.",
+            limitation=reason,
+        )
+        reason = (f"Check Bridge {check} first for possible metal loss because only its photo "
+                  "shows signs of rust on exposed reinforcing bars.")
+    return dict(version="relative-ci-1", field_check=verification, basis="engineer" if inputs.confirmed else "screened_model",
                 outcome=outcome, explanation=lines + [reason], cards=cards, approval_required=True)

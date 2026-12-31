@@ -55,6 +55,9 @@ def screening_notes(row):
     notes = {}
     trace = row["checks"].get("physical_clarification", {})
     for label, item in row["evidence_fusion"].items():
+        if item["detector"] == "no" and item.get("state") == "Uncertain" and "disagree" in item["reason"]:
+            notes[label] = item["reason"] + " Verify this separately before grading."
+            continue
         if item["detector"] != "yes" or item["decision"] == "yes":
             continue
         full = item["full_image"]["status"].replace("_", " ")
