@@ -115,14 +115,15 @@ def consolidate(report, retrieval, diagnostic):
                               title=r.title, excerpt=r.excerpt, check=check))
     # Follow the evidence rows, even when the catalog uses a different source order.
     links.sort(key=lambda ref: tuple(LABELS).index(ref["damage"]))
+    scopes = set(uncertainty_scopes(obs.uncertainty_reason))
+    allowed = {"extent", "identity"} if unresolved else {"extent"}
     return dict(component=component, view=target.view_quality if target else None, rows=rows,
                 unresolved=sorted(unresolved & LABELS.keys()), guidance=links, uncertainty=obs.uncertainty_reason,
-                model_ready=bool(target and obs.response_status == "parsed" and not unresolved
+                model_ready=bool(target and obs.response_status == "parsed"
                                  and target.view_quality == "clear" and set(predictions) == set(LABELS)
-                                 and all(x in ("yes", "no") for x in predictions.values())
+                                 and all(x in ("yes", "no", "uncertain") for x in predictions.values())
                                  and set(findings) == set(obs.damage_types)
-                                 and (not obs.uncertainty_reason or
-                                      set(uncertainty_scopes(obs.uncertainty_reason)) == {"extent"})))
+                                 and (not obs.uncertainty_reason or (scopes and scopes <= allowed))))
 
 
 def summarize(side, card, reviewed):
@@ -140,7 +141,12 @@ def summarize(side, card, reviewed):
     if reviewed and reviewed["complete"]:
         return f"On Bridge {side}, {intro} {description} with a {reviewed['grade'].lower()} provisional grade."
     if not reviewed and card["unresolved"]:
-        return f"On Bridge {side}, {intro} {description} but other signs need checking."
+        # A detector or mask alone is not a visual assessment of that class.
+        documented = {r["damage"] for r in card["rows"] if r["note"]}
+        if not documented.issuperset(card["unresolved"]):
+            return f"On Bridge {side}, {intro} {description} but other signs need checking."
+        pending = join([PLAIN[k] for k in card["unresolved"]])
+        return f"On Bridge {side}, {intro} {description} but the evidence for {pending} is inconclusive."
     checks = {x["damage"] for x in card["guidance"] if x["damage"] in labels}
     if "exposed_reinforcement" in checks and "spalling" in checks:
         relevance = "map the bare bars and concrete loss separately"
@@ -181,32 +187,34 @@ def deciding_feature(card, review, lower):
 
 
 def bounds_for(card, review, draft):
-    """Only extent/effect may be unknown in a relative comparison."""
+    """Only supported rows set the floor. Possible additional damage can raise the ceiling."""
     if review:
         if review["visibility"] != "adequate":
             return None, "a clearer view"
-        if review["unreviewed"] or any(not f["confirmed"] or f["presence"] == "unresolved"
-                                       for f in review["findings"]):
+        if review["unreviewed"] or any(not f["confirmed"] for f in review["findings"]):
             return None, "confirmation of the possible damage"
         if any("resolution of conflicting observations" in f["missing"] for f in review["findings"]):
             return None, "resolution of conflicting observations"
         findings = [f for f in review["findings"] if f["presence"] == "present"]
+        pending = {f["damage"] for f in review["findings"] if f["presence"] == "unresolved"}
         if any("location" in f["missing"] for f in findings):
             return None, "the location of each affected area"
         bounds = [interval(f["extent"], f["effect"]) for f in findings]
     else:
         if card["view"] != "clear":
             return None, "a clearer view of the affected surface"
-        if card["unresolved"]:
-            return None, "a check for " + join([PLAIN[k] for k in card["unresolved"]])
+        pending = set(card["unresolved"])
+        if pending and not any(r["screened"] for r in card["rows"]):
+            return None, "a check for " + join([PLAIN[k] for k in sorted(pending)])
         if not card["model_ready"] or any(r["conflict"] for r in card["rows"]):
             return None, "an independent check of the visual evidence"
         if draft.visibility != "unknown" or any(f.presence != "unresolved" or f.confirmed or
                 f.contradictory or f.location or f.extent or f.effect for f in draft.findings):
             return None, "confirmation of the edited observations"
         findings = [r for r in card["rows"] if r["screened"]]
-        if set(f.damage for f in draft.findings) != {r["damage"] for r in findings}:
+        if set(f.damage for f in draft.findings) != {r["damage"] for r in findings} | pending:
             return None, "review of all possible findings"
+        pending.update(r["damage"] for r in card["rows"] if r["note"] and r["detector"] == "no")
         if any(not r["location"] for r in findings):
             return None, "the location of each affected area"
         bounds = [interval(EXTENT.index(r["extent"])+1 if r["extent"] else None,
@@ -218,6 +226,9 @@ def bounds_for(card, review, draft):
         return None, "matching guidance for " + join(list(dict.fromkeys(
             PLAIN[f["damage"]] for f in findings if f["damage"] not in linked
         ))) + " on this component"
+    if pending:
+        card["possible_additions"] = sorted(pending)
+        bounds.append((0, len(GRADES)))  # absent through High, never a grade
     return tuple(max(values) for values in zip(*bounds)), None
 
 
@@ -233,19 +244,23 @@ _MEMBER = re.compile(r"\b(pillar|column|pier|abutment|beam|girder|wall|footing)\
 
 def check_candidate(report, mask, card, draft):
     """Eligibility for a specific field task only. Do not infer section loss or overall risk."""
+    steel = {"corrosion", "exposed_reinforcement"}
+    pending = set(card["unresolved"])
     if (getattr(report, "run_kind", None) != "model" or report.inference_mode != "local_cpu_validation"
-            or card["view"] not in {"clear", "limited"} or card["unresolved"]
+            or card["view"] not in {"clear", "limited"} or pending & steel
             or draft.visibility != "unknown" or not mask or mask.get("method") != "qwen_gate"
             or any(f.presence != "unresolved" or f.confirmed or f.contradictory or f.location
                    or f.extent or f.effect for f in draft.findings)):
         return None
     rows = {r["damage"]: r for r in card["rows"] if r["screened"]}
-    if (not rows or set(rows) != {f.damage for f in draft.findings}
+    if (not rows or (set(rows) | pending) != {f.damage for f in draft.findings}
+            or pending != {r["damage"] for r in card["rows"] if not r["screened"]
+                           and r.get("detector") in {"yes", "uncertain"}}
             or any(r["conflict"] or r["region"] != "detector + mask" for r in rows.values())
             or any(r["note"] and r.get("detector") == "no" and r["damage"] in
                    {"corrosion", "exposed_reinforcement"} for r in card["rows"])
             or set(report.target_review.predictions) != set(LABELS)
-            or {k for k, v in report.target_review.predictions.items() if v == "yes"} != set(rows)):
+            or {k for k, v in report.target_review.predictions.items() if v == "yes"} - pending != set(rows)):
         return None
     parts = _MEMBER.findall(card["component"] or "")
     if len(parts) != 1:
@@ -263,7 +278,14 @@ def check_candidate(report, mask, card, draft):
     if not isinstance(survey, dict) or survey.get("ambiguous") is not False or survey.get("view") != card["view"]:
         return None
     linked = {ref["damage"] for ref in card["guidance"]}
-    steel = {"corrosion", "exposed_reinforcement"}
+    # A disputed concrete finding cannot supply steel evidence. Block the task
+    # if its description itself raises a competing reinforcement concern.
+    for label in pending:
+        item = survey.get(label)
+        if not isinstance(item, dict) or not item.get("cue") or re.search(
+                r"\b(?:rust\w*|corro\w*|steel|metal|reinforc\w*|rebar|bars?|displac\w*|loose|falling)\b",
+                str(item["cue"]), re.I):
+            return None
     if not steel.intersection(rows):
         # Unknown or competing steel indications cannot serve as a negative comparator.
         if any(report.target_review.predictions[k] != "no" for k in steel) or not rows.keys() <= linked:
@@ -350,6 +372,13 @@ def preliminary(reports, retrievals, masks, inputs, bvdi):
         feature = deciding_feature(cards[i], bvdi["photos"][i] if inputs.confirmed else None, bounds[i][0])
         reason = (f"Consider Bridge {side} first because {feature} there and the other bridge "
                   f"rates at most {GRADES[bounds[1-i][1]-1].lower()}.")
+    elif any(c.get("possible_additions") for c in cards):
+        gaps = []
+        for side, card in zip("AB", cards):
+            if card.get("possible_additions"):
+                card["gap"] = "a check for " + join([PLAIN[k] for k in card["possible_additions"]])
+                gaps.append(f"Bridge {side} needs {card['gap']}")
+        reason = "The possible grades overlap, so " + join(gaps) + "."
     elif all(p["complete"] for p in bvdi["photos"]) and a == b and a[0] == a[1]:
         outcome = "EQUAL"
         reason = "Neither comes first because both have the same reviewed visual grade."
@@ -376,15 +405,18 @@ def preliminary(reports, retrievals, masks, inputs, bvdi):
     # A focused verification queue is independent of the BVDI condition comparison.
     # It may only answer where to verify this specific mechanism, never which bridge is worse.
     check = None
-    if (outcome == "INSUFFICIENT" and issues and not conflict
+    if (outcome == "INSUFFICIENT" and not conflict
             and all(len(x) <= 1 for x in positions.values())):
         check = field_check(reports, masks, cards, inputs)
     verification = None
     if check:
+        source = next(ref for ref in cards["AB".index(check)]["guidance"]
+                      if ref["damage"] == "exposed_reinforcement"
+                      and ref["source_id"] == "fhwa-ltbp-structural-concrete-spalls")
         verification = dict(
-            side=check, protocol="FLD-DC-VIC-004", section="3.5.5",
+            side=check, protocol=source["locator"].split()[0], section="3.5.5", url=source["url"],
             question="Is the rust on exposed reinforcing bars in the concrete member?",
-            action="Verify exposed bars on site and measure any metal loss where applicable.",
+            action=source["check"],
             limitation=reason,
         )
         reason = (f"Check Bridge {check} first for possible metal loss because only its photo "

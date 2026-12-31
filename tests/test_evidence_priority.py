@@ -41,6 +41,18 @@ def evaluate(pair, *, reports=None, refs=None, masks=(None,None), comparable=Tru
 
 
 class EvidencePriorityTests(TestCase):
+    def test_secondary_uncertainty_can_raise_only_the_upper_bound(self):
+        pending = finding(None, None, id="other", damage="spalling", presence="unresolved", location="")
+        high = photo(finding(3, 2), pending)
+        low = photo(finding())
+        for pair, expected in [([high, low], "A_FIRST"), ([low, high], "B_FIRST"),
+                               ([photo(finding(3, 2)), photo(finding(), pending)], "INSUFFICIENT")]:
+            base, result = evaluate(pair)
+            self.assertEqual(base["priority"], "INSUFFICIENT")
+            self.assertEqual(result["outcome"], expected)
+        self.assertEqual(result["cards"][1]["range"], ["Low", "High"])
+        self.assertIn("missing concrete", result["explanation"][2])
+
     def test_all_completions_and_reversal(self):
         cells = list(product((None,1,2,3), (None,1,2)))
         for a,b in product(cells, repeat=2):
@@ -167,6 +179,18 @@ class EvidencePriorityTests(TestCase):
         self.assertEqual(screen(b,a), "B")
         self.assertIsNone(screen(a,a))
         self.assertIsNone(screen(b,b))
+        peer = bundle(False)
+        peer[0].target_review.predictions["spalling"] = "yes"
+        peer[0].vision.attempts[0].raw_response = '{"ambiguous":false,"view":"limited","spalling":{"cue":"line only"}}'
+        peer[2]["unresolved"] = ["spalling"]
+        peer[2]["rows"].append(dict(screened=False, damage="spalling", detector="yes", note="unresolved"))
+        peer[3]["findings"].append(peer[3]["findings"][0] | dict(id="extra", damage="spalling"))
+        self.assertEqual(screen(a,peer), "A")
+        self.assertEqual(screen(peer,a), "B")
+        peer[0].vision.attempts[0].raw_response = '{"ambiguous":false,"view":"limited","spalling":{"cue":"possible steel"}}'
+        self.assertIsNone(screen(a,peer))
+        peer[2]["unresolved"].append("corrosion")
+        self.assertIsNone(screen(a,peer))
         for invalid in ["no rust on reinforcing bars", "rust on a railing near steel bars",
                         "rusted bars or pipes", "painted bars with rust", "the concrete has stains"]:
             x = bundle(True)

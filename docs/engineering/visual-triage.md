@@ -11,7 +11,9 @@ The main comparison answers two different questions. BVDI asks whether the visib
 
 ## Experimental field check
 
-Both photos must come from the trained local mode, have matched member types, parsed non-ambiguous surveys, screened findings with retained regions, complete detector decisions and no pending positive classes or conflicting structured attributes. No edited or confirmed observations may be replaced. Limited views can support a local verification question only. A contrary indication about the target mechanism vetoes it. Other detector conflicts remain visible and require checking before grading.
+Both photos must come from the trained local mode, have matched member types, parsed non-ambiguous surveys and screened findings with retained regions. The steel check requires resolved steel evidence. An unresolved crack or concrete-loss candidate stays visible and can coexist with that check when its survey cue raises no competing steel concern or displacement, loose or falling material. Missing survey cues block the check. No edited or confirmed observations may be replaced. Limited views can support a local verification question only.
+
+For overall comparison, only supported findings establish the minimum grade. Once the other evidence gates pass, an unresolved additional defect can be absent or raise the maximum to High. Apply the existing strict separation rule to these widened intervals. A possible addition on the leading side cannot lower its minimum. On the other side it may cause a tie or reversal, which blocks ordering. This does not fill in a missing observation or change any absolute BVDI grade.
 
 Both the corrosion and reinforcement cues must explicitly associate oxidation with bars. The survey must place them in the same region, each diagnostic peak must be compatible with that region, and their candidate masks must intersect. This is a consistency check only. Missing masks or coincident pixels alone cannot qualify. The peer must have matching field guidance and negative steel checks without competing screened pronounced effects, widespread deterioration or explicit separation indicators. If both match, neither matches or a source conflicts, the application withholds the suggestion.
 
@@ -22,7 +24,11 @@ The local tag catalog must retrieve the authentic component-specific [FHWA-HRT-1
 On the prepared workstation rebuild once with `npm.cmd --prefix frontend run build`. Start with `.\.venv\Scripts\python.exe -m backend.local_validation` and open http://127.0.0.1:8000. Sign in as an approved engineer, select New inspection and upload two distinct photographs. Verify the proposed check or correct the draft using the existing review controls. Keep unknowns unresolved. Expand the evidence sections for the supporting protocols. Use **Print / Save PDF** or **Download comparison JSON**. The export includes private evidence. Keep it local.
 
 
-## Verification on the local Windows host
+## Per-finding verification
+
+Two independent Chromium uploads of the same manual test pair took 87.697 s and 86.011 s. Each passed 116 checks. The steel check followed the same photograph from A to B. Both condition orders were withheld. The second order used the existing non-mapped loading option after the default run stopped on sustained paging. Both PDF exports matched the three JSON sentences and included VIC-004 and VIC-005. These are software checks on a known pair.
+
+## Earlier verification at 0a05fce
 
 The production frontend and loopback API ran in Chromium against temporary accounts and databases. Each final run used two independent, freshly uploaded images under neutral names, with no reference annotations or manually supplied observations. Reversal means recomputing the comparison with the two saved inspection IDs swapped. It does not measure repeatability of a second inference. The browser checks cover registration, approval, login, upload, access control, candidate views, exports, history and logout. They do not validate a civil engineering judgment.
 

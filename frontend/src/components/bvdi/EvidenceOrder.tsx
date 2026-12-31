@@ -21,7 +21,8 @@ export function EvidenceOrder({ value }: { value: Preliminary }) {
     </div>
     {check && <div className="bv-note">
       <strong>Verify on site</strong> &middot; {check.action}
-      <p>{check.protocol} &sect; {check.section} describes the check. The suggested order is experimental.</p>
+      <p><a className="text-link" href={safeSourceUrl(check.url ?? '') ?? undefined} target="_blank" rel="noreferrer">
+        FHWA {check.protocol} &sect; {check.section}</a> describes the check. The suggested order is experimental.</p>
       <p>Overall priority &middot; {titles[value.outcome]}. {check.limitation}</p>
     </div>}
     <small>Provisional visual comparison · Engineer approval required · No structural safety rating</small>

@@ -94,7 +94,7 @@ export interface EvidenceCard {
 }
 export interface Preliminary {
   field_check?: {
-    side: 'A' | 'B'; protocol: string; section: string; question: string; action: string; limitation: string
+    side: 'A' | 'B'; protocol: string; section: string; url?: string; question: string; action: string; limitation: string
   } | null
   version: string
   outcome: BvdiResult['priority']
