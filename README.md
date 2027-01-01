@@ -1,88 +1,41 @@
 # Explainable Multimodal AI for Bridge Damage Assessment and Maintenance Prioritisation
 
-**BridgeInspect AI** is a final-year B.Tech project for reviewing bridge photographs. Engineers can inspect two images independently, review the visual evidence and compare saved reports to decide which site needs earlier professional attention.
+**BridgeInspect AI** is a Windows CPU application for approved engineers to compare two bridge photographs. The academic release is frozen on [implementation/simple-screening](https://github.com/harshavardhan-lst/Major_project/tree/implementation/simple-screening). Its default result is a **preliminary photo-screening order**. An engineer decides whether to inspect a site or authorize maintenance.
 
-## Academic demonstration
+[Final delivery, architecture and results](docs/engineering/final-delivery.md) | [Windows installation](docs/engineering/final-delivery.md#installation-on-windows) | [Google sign-in](docs/engineering/google_sign_in.md)
 
-[Final working build, testing and limitations](docs/engineering/final-working-build.md)
+## Run the demonstration
 
-**Current review build** · [Visual triage, measured results and limitations](docs/engineering/visual-triage.md) · [Evidence-based inspection order and source mapping](docs/engineering/evidence-priority.md)
-
-On the prepared Windows workstation, start the built site from the project root.
+From the project root on the **prepared workstation**, start the API and built React portal together.
 
 ```powershell
-npm.cmd --prefix frontend run build
-if ($LASTEXITCODE) { throw 'Frontend build failed' }
 .\.venv\Scripts\python.exe -m backend.local_validation
 ```
 
-Open [the engineer login](http://127.0.0.1:8000/login). Choose **New inspection** and upload two different photographs.
-**Photo screening priority** opens automatically for two complete model reports. Each distinct supported
-category contributes 25 points. Zero means no supported indicators, 25 is Low, 50 is Moderate, and
-75 or 100 is High. Equal counts tie. Unconfirmed candidates and mask size never add points.
-These educational levels describe category count only. They cannot establish physical extent, structural
-condition or maintenance urgency. FHWA references explain applicable field procedures only.
-Use **Print / Save PDF** or **Download comparison JSON** without filling in a form.
+1. Open [the local portal](http://127.0.0.1:8000/login) and sign in as an approved engineer. For Google sign-in, use the [alternate launcher](#run-the-local-validation-website).
+2. Select **New inspection** and upload two different authorized JPG or PNG files. The guarded worker processes them sequentially. Each completed report is saved independently.
+3. Read **Photo screening priority** and the three-sentence explanation. Switch between originals and candidate overlays. Inspect damage tags, limitations and any FHWA protocols.
+4. Use **Print / Save PDF** or **Download comparison JSON**. For existing reports, use **Compare inspections**. This recalculates screening from saved reports without invoking Qwen.
+5. Use **Open engineering assessment** only for a separate technical review. Draft observations, experimental AI estimates and BVDI confirmations are distinct. Screening never records an engineer's approval.
 
-**Open engineering assessment** accesses the separate BVDI workspace and existing review records.
-Screening never confirms observations or updates an engineering assessment.
-When the overall condition order is unresolved, the portal can separately suggest where to verify possible
-metal loss on exposed reinforcing bars. This experimental suggestion applies only to that field check.
-An earlier review can be suggested only when the supported ranges cannot reverse or tie and all other
-comparison gates pass. Matching complete reviewed grades can give comparable priority. Uncertainty remains
-visible. An engineer makes the decision.
+## What the score means
 
-[Launch on Windows](#run-the-local-validation-website) · [Deployment and demo checklist](docs/engineering/portal-deployment.md) · [Completion report](docs/engineering/completion.md) · [Visual screening criteria](docs/engineering/visual-screening.md)
+Each distinct target category with both a positive detector response and a corresponding screened finding contributes 25 points. The four categories are cracking, corrosion, concrete spalling and exposed reinforcement. The larger score selects the photograph to review first. Equal counts tie.
 
-Sign in as an approved engineer, open **New inspection**, and select two different photos. The portal saves an automated report per successful upload. Compare the pair immediately or open **Compare inspections** from history. Comparison returns three sentences and one outcome — review Bridge 1 first, review Bridge 2 first, equal visual priority, or insufficient evidence.
-
-| Evidence shown | Meaning |
+| Points | Visual screening level |
 | --- | --- |
-| Automated assessment | Qwen findings and provisional rule-based grades. Open technical evidence for limitations and retrieved guidance. |
-| Unresolved | Leave unknown fields uncertain. Missing evidence never means low severity. |
-| Engineer-Assisted Assessment | A separate BVDI calculation with explicit confirmation and optional saved revisions. Editing observations clears confirmation. Original reports remain unchanged. |
+| 0 | No supported indicators |
+| 25 | Low |
+| 50 | Moderate |
+| 75 or 100 | High |
 
-## Project status
+Zero does not establish that an image is damage-free. Unconfirmed candidates, mask area and references do not add points. The index cannot measure damage extent, determine structural safety or establish maintenance urgency. The bands are project-defined and await independent engineering validation.
 
-**Local validation only.** The portal and trained CPU inference path are implemented. The latest independent evaluation fell below the required finding coverage, so the system remains a research prototype. Engineers review all findings and make maintenance decisions.
+## Final verification
 
-| Area | Current progress |
-| --- | --- |
-| Portal and access | Public landing page, Google or email/password sign-in, administrator approval and separate engineer workspaces. |
-| Inspection | The Windows validation workspace previews two distinct JPG or PNG files, processes them sequentially and saves each completed report in SQLite. |
-| Vision | Qwen3-VL-2B-Instruct uses the trained epoch 2 LoRA adapter for detection and disables it for visual evidence extraction. SmolVLM-256M and 500M remain experimental baselines. |
-| Assessment | The rubric assesses visual severity separately from damage presence. A supported finding can still have **Uncertain** severity. |
-| Comparison | Local CPU mode uses verified guidelines with matching damage tags from the checked FAISS catalog to conserve memory. Other modes retain MiniLM vector search. Guidance provides context only. |
+The frozen implementation at `a4c417a` passed 345 Python tests and 63 frontend tests, lint, TypeScript and the production build. An authenticated saved-report check verified the final FHWA fallback, links, screening PDFs and reverse order. Earlier live CPU checks on two pairs are documented separately in the [delivery report](docs/engineering/final-delivery.md#verification). Independent grading and priority accuracy remain unmeasured.
 
-### Validation and limitations
-
-The live website uses **Qwen** with diagnostic SegFormer overlays where available. The earlier offline Qwen + raw SegFormer experiment on 40 additional photographs recorded 84.4% image/class precision and 64.4% recall, but pooled mask IoU was 37.4%. Masks cannot establish reliable damage dimensions, grade or priority. This is a separate evaluation from the portal results below.
-
-On 22 December 2026 the guarded worker completed 40 fresh dacl10k photos with 155 known class decisions. Final reports had 20 true positives, 4 false positives and 36 misses including abstentions. Precision was **83.33%**, recall **35.71%** and F1 **50.00%**. Median warm inspection time was 30.70 seconds. One paging interruption required automatic resume. All 40 severity assessments were **Uncertain**. No independent engineering severity grades or priority decisions were available to measure agreement.
-
-Chromium verified fresh two-photo uploads in both orders on 24 December 2026. The comparisons took 95.91 and 93.44 seconds, including model startup and safeguards. The same photo retained its findings, references and Uncertain grade in either position. Both comparisons requested review. Reports persisted through logout and sign-in. One earlier attempt stopped under paging pressure. See the [completion report](docs/engineering/completion.md) for resource measurements and local screenshot locations.
-
-For supported findings, use **Guided engineering confirmation**. Check the original photographs independently before selecting position, spread and material effects. Leave unclear observations unknown. Confirm only the review actually performed. **Save reviewed assessment** records a separate revision. Reopen the same ordered pair from history to see it.
-
-Reliable automated severity and fully automated inspection priority remain open requirements. Neither screening mode establishes structural safety.
-
-## Archived segmentation evaluation
-
-The following material documents earlier research. No training or dataset preparation is required to run the existing portal.
-
-**Current training package.** Use [BridgeInspect-refined.ipynb](experiments/segformer/BridgeInspect-refined.ipynb) in a fresh free Colab GPU runtime. Upload `outputs/segformer-refined/development.zip` in the Files pane and run all. Keep the resulting `BridgeInspect-refined.zip` in Downloads. Run `.\experiments\segformer\evaluate.ps1 -Refined` exactly once on the frozen candidate, resuming only if interrupted. The 80 fresh test images stay local. The previous 64 test images are excluded. Scores on these different splits are not a paired comparison.
-
-The expanded dataset uses 1,280 training photos and the same 64 tuning photos. Keep the previously prepared private manifest and archive unchanged. If rebuilding from the original split in a fresh workspace, run `python -m experiments.segformer.expand` then `python -c "from experiments.segformer.prepare import prepare; from experiments.segformer.notebook import build; prepare(True); build(True)"` in the project environment. See the [independent review form instructions](experiments/segformer/engineering-review.md). The website continues to use the working Qwen pipeline while the new measurements await validation.
-
-### Original benchmark
-
-The stable portal is tagged `portal-stable-before-segformer`. The offline segmentation experiment leaves the website unchanged. Use only for private academic research under the [dacl10k terms](https://github.com/phiyodr/dacl10k-toolkit) and [NVIDIA terms](https://github.com/NVlabs/SegFormer/blob/master/LICENSE).
-
-1. In a fresh free Colab GPU session open [BridgeInspect.ipynb](experiments/segformer/BridgeInspect.ipynb). Upload `outputs/segformer/development.zip` through the Files pane and run all cells. The notebook verifies the archive, trains four overlapping binary masks, selects by validation macro IoU and exports an ONNX candidate. Keep the session active until the download finishes. No Drive mount is used.
-2. Save `BridgeInspect-candidate.zip` in Downloads. On this Windows machine run `.\experiments\segformer\evaluate.ps1` from the project root. The script uses isolated ONNX tools, locks the selection, scores the original test split once, and writes `outputs/segformer/final.json` with the saved Extra Trees comparison. Retry the same command after an interruption. Never tune on these test results.
-3. If rebuilding the development package, run `.\.venv\Scripts\python.exe -m experiments.segformer.prepare` before training. This regenerates the matching notebook and archive checksum. Keep the pair unchanged after training.
-
-The four masks describe defects only. Projected coverage requires a separately verified component mask in the same 640-edge image frame. `experiments/segformer/criteria.json` deliberately leaves each class's two coverage limits (localized upper fraction and widespread lower fraction) unset pending engineering review. Screening also requires a verified material effect, clear view and completed review. The blinded review ZIP stays separate from the training package.
+The repository includes source, tests and reviewed knowledge entries. A source checkout alone cannot perform trained inference. Obtain the approved private runtime artifacts separately. Real screenshots, reports, databases, user uploads, model files and credentials stay outside the delivery branch's new commits.
 
 ## Run the local validation website
 
@@ -110,12 +63,15 @@ visible deterioration for one finding. These are qualitative prompt labels witho
 independent calibration. An unclear answer, ambiguous scene, unsupported cue or
 disputed finding leaves the estimate Uncertain. Old reports have no estimate.
 
-The photo comparison uses the ordinal estimates only when both have matching
+The separate experimental comparison uses the ordinal estimates only when both have matching
 component scopes and relevant retrieved field checks without conflicting context.
 Tied estimates have no preference. A difference suggests which photograph to
 review first. Framing, scale and incomplete views can change this impression.
 FHWA references describe field checks only. Neither the scores nor the photo order
 change BVDI, establish site inspection urgency or count as engineer confirmation.
+The default screening view uses the category count above. For uncovered categories
+it looks up matching FHWA protocols in the reviewed local catalog. A general topic
+reference requires checking component applicability before using the guidance.
 
 Build the portal after installing dependencies or changing frontend code. Run the first command only when installing or restoring the frontend packages.
 
@@ -136,6 +92,28 @@ Keep the terminal open and visit [BridgeInspect sign-in](http://127.0.0.1:8000/l
 For Google, the launcher prompts for missing OAuth settings locally. Use **Continue with Google** for Google-linked accounts. The email form expects a BridgeInspect password. The [availability endpoint](http://127.0.0.1:8000/api/auth/google/availability) confirms whether the backend received the configuration. Complete sign-in to verify the Google callback. [Google setup and redirect URI](docs/engineering/google_sign_in.md)
 
 Open **New inspection**, select two different photographs and choose **Analyze both images**. Each successful inspection is saved independently. If processing stops during image B, check **Inspection history** for image A before retrying. Keep memory protection enabled.
+
+## Historical research and developer reference
+
+The following sections record earlier experiments and optional development modes. Use the demonstration instructions above for the final application. No training or dataset download is required on the prepared workstation.
+
+## Archived segmentation evaluation
+
+The following material documents earlier research. No training or dataset preparation is required to run the existing portal.
+
+**Archived training package.** Use [BridgeInspect-refined.ipynb](experiments/segformer/BridgeInspect-refined.ipynb) in a fresh free Colab GPU runtime. Upload `outputs/segformer-refined/development.zip` in the Files pane and run all. Keep the resulting `BridgeInspect-refined.zip` in Downloads. Run `.\experiments\segformer\evaluate.ps1 -Refined` exactly once on the frozen candidate, resuming only if interrupted. The 80 fresh test images stay local. The previous 64 test images are excluded. Scores on these different splits are not a paired comparison.
+
+The expanded dataset uses 1,280 training photos and the same 64 tuning photos. Keep the previously prepared private manifest and archive unchanged. If rebuilding from the original split in a fresh workspace, run `python -m experiments.segformer.expand` then `python -c "from experiments.segformer.prepare import prepare; from experiments.segformer.notebook import build; prepare(True); build(True)"` in the project environment. See the [independent review form instructions](experiments/segformer/engineering-review.md). The website continues to use the working Qwen pipeline while the new measurements await validation.
+
+### Original benchmark
+
+The stable portal is tagged `portal-stable-before-segformer`. The offline segmentation experiment leaves the website unchanged. Use only for private academic research under the [dacl10k terms](https://github.com/phiyodr/dacl10k-toolkit) and [NVIDIA terms](https://github.com/NVlabs/SegFormer/blob/master/LICENSE).
+
+1. In a fresh free Colab GPU session open [BridgeInspect.ipynb](experiments/segformer/BridgeInspect.ipynb). Upload `outputs/segformer/development.zip` through the Files pane and run all cells. The notebook verifies the archive, trains four overlapping binary masks, selects by validation macro IoU and exports an ONNX candidate. Keep the session active until the download finishes. No Drive mount is used.
+2. Save `BridgeInspect-candidate.zip` in Downloads. On this Windows machine run `.\experiments\segformer\evaluate.ps1` from the project root. The script uses isolated ONNX tools, locks the selection, scores the original test split once, and writes `outputs/segformer/final.json` with the saved Extra Trees comparison. Retry the same command after an interruption. Never tune on these test results.
+3. If rebuilding the development package, run `.\.venv\Scripts\python.exe -m experiments.segformer.prepare` before training. This regenerates the matching notebook and archive checksum. Keep the pair unchanged after training.
+
+The four masks describe defects only. Projected coverage requires a separately verified component mask in the same 640-edge image frame. `experiments/segformer/criteria.json` deliberately leaves each class's two coverage limits (localized upper fraction and widespread lower fraction) unset pending engineering review. Screening also requires a verified material effect, clear view and completed review. The blinded review ZIP stays separate from the training package.
 
 ## Repository layout
 
