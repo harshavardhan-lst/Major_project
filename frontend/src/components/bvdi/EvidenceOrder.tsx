@@ -8,6 +8,35 @@ export const titles = {
   INSUFFICIENT: 'Insufficient evidence',
 }
 
+export function PhotoEstimate({ value }: { value: Preliminary }) {
+  const photo = value.photo_check
+  if (!photo) return null
+  const heading = {
+    A_FIRST: 'Review photo A first', B_FIRST: 'Review photo B first',
+    EQUAL: 'Comparable visible change', INSUFFICIENT: 'No photo order supported',
+  }
+  return <section className="panel content-panel" aria-label="AI photo estimate">
+    <div className="bv-row">
+      <strong>AI photo estimate · Experimental</strong>
+      <span className="bv-status">{photo.photos.map((p, i) =>
+        'Photo ' + 'AB'[i] + ' · ' + (p?.grade ?? 'Unavailable')).join(' / ')}</span>
+    </div>
+    <h2>{heading[photo.outcome]}</h2>
+    <ol>{photo.explanation.map(line => <li key={line}>{line}</li>)}</ol>
+    <small>Visible area only. Separate from BVDI and engineer approval. FHWA guides field checks only.</small>
+    {photo.photos.some(p => p?.cue) && <details className="bv-details">
+      <summary>Photo evidence and field checks</summary>
+      {photo.photos.map((p, i) => p?.cue && <div key={i}>
+        <strong>Photo {'AB'[i]}</strong>
+        <p>{p.cue}</p>
+        {p.reference ? <p>{p.reference.check} · <a className="text-link"
+          href={safeSourceUrl(p.reference.url) ?? undefined} target="_blank" rel="noreferrer">
+          FHWA {p.reference.locator}</a></p> : <p>No matching field protocol retrieved.</p>}
+      </div>)}
+    </details>}
+  </section>
+}
+
 export function EvidenceOrder({ value }: { value: Preliminary }) {
   const check = value.field_check
   return <section id="inspection-order" aria-label="Preliminary inspection order" className="panel content-panel bv-order">

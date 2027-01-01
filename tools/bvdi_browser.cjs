@@ -343,6 +343,18 @@ async function provisional(order, ids, offset) {
   const panel = page.locator('.bv-results')
   const orderPanel = page.locator('.bv-order')
   const preliminary = result.preliminary
+  if (results.reports.some(r => r.vision.attempts.some(a => a.prompt_variant === 'photo_impression_v1'))) {
+    const estimate = preliminary.photo_check
+    const photoPanel = page.getByRole('region', { name: 'AI photo estimate' })
+    await photoPanel.waitFor()
+    check(order + ' separate photo estimate', threeLines(estimate.explanation) &&
+      same(await photoPanel.locator('li').allTextContents(), estimate.explanation))
+    if (order === 'BA') {
+      const prior = results.provisional.AB.result.preliminary.photo_check
+      check('consistent reversed photo estimate', same([...estimate.photos].reverse(), prior.photos) &&
+        estimate.outcome === ({ A_FIRST: 'B_FIRST', B_FIRST: 'A_FIRST' }[prior.outcome] ?? prior.outcome))
+    }
+  }
   const heading = preliminary.field_check ? 'Bridge ' + preliminary.field_check.side + ' first for a steel check' : 'Insufficient evidence'
   await orderPanel.getByRole('heading', { name: heading, exact: true }).waitFor()
   if (order === 'BA') {

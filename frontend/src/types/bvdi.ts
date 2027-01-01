@@ -94,6 +94,11 @@ export interface EvidenceCard {
   guidance: { damage: Damage; locator: string; url: string; title: string; check: string; excerpt: string }[]
 }
 export interface Preliminary {
+  photo_check?: {
+    photos: Pair<{ grade: string; cue?: string; reference?: EvidenceCard['guidance'][number] | null } | null>
+    outcome: 'A_FIRST' | 'B_FIRST' | 'EQUAL' | 'INSUFFICIENT'
+    explanation: string[]
+  }
   field_check?: {
     side: 'A' | 'B'; protocol: string; section: string; url?: string; question: string; action: string; limitation: string
   } | null

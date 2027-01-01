@@ -29,6 +29,10 @@ export function ComparisonPrint({ order, result, inputs, diagnostics }: {
       : 'Preliminary order  - ' + titles[order.outcome]}</h1>
     <p>{order.basis === 'engineer' ? 'Engineer-reviewed observations' : 'Automated screening only'} &middot; {result.version}</p>
     <ol>{order.explanation.map((line, i) => <li key={i}>{line}</li>)}</ol>
+    {order.photo_check && <>
+      <strong>Experimental AI photo estimate · Separate from BVDI and engineer approval</strong>
+      <ol>{order.photo_check.explanation.map(line => <li key={line}>{line}</li>)}</ol>
+    </>}
     {order.field_check && <p><strong>Experimental field check only.</strong> {order.field_check.action}
       {' '}{order.field_check.protocol} &sect; {order.field_check.section} covers the check, not the ranking.
       {' '}Overall priority &middot; {titles[order.outcome]}. {order.field_check.limitation}</p>}

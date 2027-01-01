@@ -97,6 +97,20 @@ A disagreement stays unconfirmed. Agreement is correlated and cannot by itself
 establish damage, extent, material effect or severity. BVDI and the separate
 engineer review retain their existing criteria.
 
+**AI photo estimate** is a separate experimental result for new local inspections.
+One final Qwen call with both adapters off sees the same photo and the screened
+category names. It estimates slight (Low), clear (Moderate) or pronounced (High)
+visible deterioration for one finding. These are qualitative prompt labels without
+independent calibration. An unclear answer, ambiguous scene, unsupported cue or
+disputed finding leaves the estimate Uncertain. Old reports have no estimate.
+
+The photo comparison uses the ordinal estimates only when both have matching
+component scopes and relevant retrieved field checks without conflicting context.
+Tied estimates have no preference. A difference suggests which photograph to
+review first. Framing, scale and incomplete views can change this impression.
+FHWA references describe field checks only. Neither the scores nor the photo order
+change BVDI, establish site inspection urgency or count as engineer confirmation.
+
 Build the portal after installing dependencies or changing frontend code. Run the first command only when installing or restoring the frontend packages.
 
 ```powershell

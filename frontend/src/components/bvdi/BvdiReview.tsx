@@ -10,7 +10,7 @@ import DataView from '../DataView'
 import { ErrorNotice, SeverityBadge } from '../ui'
 import { ComparisonPrint } from './ComparisonPrint'
 import { DiagnosticViewer } from './DiagnosticViewer'
-import { EvidenceLinks, EvidenceOrder, prepareDraft } from './EvidenceOrder'
+import { EvidenceLinks, EvidenceOrder, PhotoEstimate, prepareDraft } from './EvidenceOrder'
 import { description, intervalText, newFinding, Observations } from './Observations'
 import './bvdi.css'
 
@@ -173,6 +173,7 @@ function Workspace({ comparison, diagnostics, saved, children, technical }: Prop
       <button className="btn btn-secondary" onClick={() => downloadComparison(result, reports, diagnostics)}>Download comparison JSON</button>
     </div>}
     {order && result && <>
+      <PhotoEstimate value={order} />
       <EvidenceOrder value={order} />
       {order.field_check && <div className="bv-row">
         <strong>Bridge {order.field_check.side} &middot; {order.field_check.question}</strong>
