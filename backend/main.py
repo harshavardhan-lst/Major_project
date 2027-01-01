@@ -21,6 +21,7 @@ from src.bridge_inspection.vision.severity import SeverityLevel
 from .auth import AuthService
 from .auth_routes import CurrentUser, Engineer, admin_router, auth_router, current_user
 from .comparison import compare_saved
+from .visual_screening import compare_photos
 from .bvdi_routes import router as bvdi_router
 from .visual_review import PhotoReview, reviewed_snapshot, review_result
 from .config import InferenceMode, Settings
@@ -240,7 +241,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @router.get("/inspections/compare", response_model=InspectionComparison)
     def comparison(first_id: UUID, second_id: UUID, current: Annotated[InspectionService, Depends(service)], user: Engineer):
-        return compare_saved(*saved_pair(first_id, second_id, current, user))
+        first, second, retriever = saved_pair(first_id, second_id, current, user)
+        result = compare_saved(first, second, retriever)
+        if first.get("run_kind") == second.get("run_kind") == "model":
+            try:
+                result["visual_screening"] = compare_photos(first, second)
+            except ValueError:
+                # Legacy reports can still be opened for engineering review.
+                result["screening_error"] = "Photo screening requires two complete damage reports."
+        return result
 
     @router.post("/inspections/compare/review", response_model=InspectionComparison)
     def reviewed_comparison(reviews: tuple[PhotoReview, PhotoReview],

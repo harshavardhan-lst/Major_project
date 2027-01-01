@@ -110,7 +110,35 @@ class ComparisonFinding(BaseModel):
     citations: list[ComparisonCitation]
 
 
+class ScreeningReference(BaseModel):
+    title: str | None
+    locator: str
+    url: str
+    excerpt: str | None
+    damage_types: list[str]
+
+
+class PhotoScreen(BaseModel):
+    count: int
+    score: int
+    screening_level: str
+    supported: list[str]
+    additional_candidates: list[str]
+    references: list[ScreeningReference]
+
+
+class VisualScreening(BaseModel):
+    method: str
+    scope: str
+    A: PhotoScreen
+    B: PhotoScreen
+    priority: Literal["A_FIRST", "B_FIRST", "EQUAL"]
+    explanation: tuple[str, str, str]
+
+
 class InspectionComparison(BaseModel):
+    visual_screening: VisualScreening | None = Field(default=None, exclude_if=lambda value: value is None)
+    screening_error: str | None = Field(default=None, exclude_if=lambda value: value is None)
     basis: Literal["model", "engineer_review"] = "model"
     explanation: tuple[str, str, str]
     status: Literal["suggested", "tie", "review_required"]

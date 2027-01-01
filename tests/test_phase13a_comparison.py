@@ -132,6 +132,7 @@ class ComparisonApiTests(TestCase):
             self.assertEqual(payload["status"], "review_required")
             self.assertIsNone(payload["higher_review_priority"])
             self.assertTrue(all(item["run_kind"] == "synthetic" for item in payload["inspections"]))
+            self.assertNotIn("visual_screening", payload)
             self.assertEqual(self.compare(client, first, first).json()["error"]["code"], "duplicate_inspection")
             seed(client.app.state.auth, "other-engineer@example.test")
             seed(client.app.state.auth, "admin-fixture@example.test", role="administrator")

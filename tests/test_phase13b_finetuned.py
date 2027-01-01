@@ -146,6 +146,14 @@ class FineTunedTests(TestCase):
                     self.assertEqual(saved, report)
                 comparison = client.get("/api/inspections/compare", params={"first_id": a["inspection_id"], "second_id": b["inspection_id"]})
                 self.assertEqual(comparison.json()["higher_review_priority"], b["inspection_id"])
+                # Different engineering grades, but exactly one supported class on each side.
+                screening = comparison.json()["visual_screening"]
+                self.assertEqual(screening["priority"], "EQUAL")
+                self.assertEqual([screening[k]["score"] for k in "AB"], [25, 25])
+                self.assertEqual(screening["A"]["supported"], ["crack"])
+                self.assertEqual(screening["B"]["supported"], ["spalling"])
+                self.assertEqual(screening["A"]["references"], [])
+                self.assertEqual(len(screening["explanation"]), 3)
                 self.assertEqual(comparison.json()["inspections"][1]["target_review"], b["target_review"])
                 self.assertEqual(service.retriever.retrieve.call_count, 4)
                 uncertain = self.post(client, 100, "uncertain.png").json()["report"]
