@@ -28,7 +28,10 @@ function Sources({ item }: { item: PhotoScreen }) {
   return <>
     <small>FHWA describes field procedures only. The scoring and order are project-defined.</small>
     {item.references.map(ref => <div className="bv-item" key={ref.url + ref.locator}>
-      <strong>{ref.title || 'FHWA'} · {ref.locator}</strong>
+      <strong>{ref.locator} · {ref.damage_types.map(labelText).join(', ')}</strong>
+      <p>{ref.title || 'FHWA'}</p>
+      {ref.reference_scope && <strong>{ref.reference_scope}</strong>}
+      {ref.scope_note && <p>{ref.scope_note}</p>}
       <p>{ref.excerpt}</p>
       <a className="text-link" href={safeSourceUrl(ref.url) ?? undefined} target="_blank" rel="noreferrer">{ref.url}</a>
     </div>)}
@@ -60,7 +63,7 @@ export function Screening({ value, reports, diagnostics }: {
         <h3>Photo {side}{value.priority === side + '_FIRST' && ' · Selected'}</h3>
         <Findings item={value[side]} />
         <DiagnosticViewer id={reports[i].inspection_id} side={side} info={diagnostics[i]} />
-        {value[side].references.length ? <details className="bv-details">
+        {value[side].references.length ? <details className="bv-details" open>
           <summary>FHWA references ({value[side].references.length})</summary>
           <Sources item={value[side]} />
         </details> : <p>No applicable source retrieved.</p>}

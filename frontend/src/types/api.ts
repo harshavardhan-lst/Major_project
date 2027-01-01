@@ -185,7 +185,10 @@ export interface ComparisonFinding {
 export interface PhotoScreen {
   score: number; count: number; screening_level: string
   supported: string[]; additional_candidates: string[]
-  references: { title: string | null; locator: string; excerpt: string | null; url: string; damage_types: string[] }[]
+  references: {
+    title: string | null; locator: string; excerpt: string | null; url: string; damage_types: string[]
+    reference_scope?: string | null; scope_note?: string | null
+  }[]
 }
 export interface VisualScreening {
   method: string; scope: string; A: PhotoScreen; B: PhotoScreen

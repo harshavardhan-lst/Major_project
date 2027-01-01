@@ -82,6 +82,26 @@ const form = (side: string) => within(screen.getByRole('group', { name: 'Bridge 
 const change = (control: HTMLElement, value: string) => fireEvent.change(control, { target: { value } })
 const lastBody = () => vi.mocked(api.bvdi).mock.calls.at(-1)![0]
 
+it('renders conditional protocol context and damage tags in both screening and print', async () => {
+  const ref = { title: 'Concrete protocol', locator: 'FLD-DC-VIC-005', excerpt: 'Document the location.',
+    url: 'https://www.fhwa.dot.gov/publications/research/infrastructure/structures/ltbp/16007/049.cfm',
+    damage_types: ['crack'], reference_scope: 'General topic reference', scope_note: 'Concrete elements only' }
+  const item = { count: 1, score: 25, screening_level: 'Low', supported: ['crack'], additional_candidates: [] }
+  vi.mocked(api.compare).mockResolvedValue({ ...comparison, visual_screening: {
+    method: 'visual_category_count_v1', scope: 'Educational photo-screening index.',
+    A: { ...item, references: [ref] }, B: { ...item, references: [] },
+    priority: 'EQUAL', explanation: ['First photo.', 'Second photo.', 'Same count.'],
+  } })
+  open()
+  const panel = await screen.findByRole('region', { name: 'Photo screening' })
+  for (const container of [panel, document.querySelector<HTMLElement>('.bv-print')!]) {
+    const view = within(container)
+    for (const text of [ref.title, ref.locator + ' · Crack', ref.excerpt, ref.reference_scope, ref.scope_note,
+      'No applicable source retrieved.']) expect(view.getByText(text)).toBeTruthy()
+    expect(view.getByText(ref.url).getAttribute('href')).toBe(ref.url)
+  }
+})
+
 it('shows screening without starting a review and keeps the formal assessment accessible', async () => {
   const item = { count: 1, score: 25, screening_level: 'Low', supported: ['crack'],
     additional_candidates: ['corrosion'], references: [] }

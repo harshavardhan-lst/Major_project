@@ -97,6 +97,7 @@
   .bv-order { break-inside: avoid; }
 }
 
+.bv-item .text-link { display: block; overflow-wrap: anywhere; white-space: normal; }
 .bv-print { display: none; }
 @media print {
   body:has(> .bv-print) > :not(.bv-print) { display: none !important; }
