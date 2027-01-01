@@ -182,7 +182,19 @@ export interface ComparisonFinding {
   target_review?: TargetReview
   uncertainty_reason: string | null; limitations: string[]; reference_status: string; citations: ComparisonCitation[]
 }
+export interface PhotoScreen {
+  score: number; count: number; screening_level: string
+  supported: string[]; additional_candidates: string[]
+  references: { title: string | null; locator: string; excerpt: string | null; url: string; damage_types: string[] }[]
+}
+export interface VisualScreening {
+  method: string; scope: string; A: PhotoScreen; B: PhotoScreen
+  priority: 'A_FIRST' | 'B_FIRST' | 'EQUAL'
+  explanation: [string, string, string]
+}
 export interface InspectionComparison {
+  visual_screening?: VisualScreening
+  screening_error?: string
   explanation?: [string, string, string]
   status: 'suggested' | 'tie' | 'review_required'; higher_review_priority: string | null
   inspections: [ComparisonFinding, ComparisonFinding]; reason: string; human_inspector_review_required: true

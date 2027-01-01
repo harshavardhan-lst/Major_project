@@ -82,6 +82,30 @@ const form = (side: string) => within(screen.getByRole('group', { name: 'Bridge 
 const change = (control: HTMLElement, value: string) => fireEvent.change(control, { target: { value } })
 const lastBody = () => vi.mocked(api.bvdi).mock.calls.at(-1)![0]
 
+it('shows screening without starting a review and keeps the formal assessment accessible', async () => {
+  const item = { count: 1, score: 25, screening_level: 'Low', supported: ['crack'],
+    additional_candidates: ['corrosion'], references: [] }
+  vi.mocked(api.compare).mockResolvedValue({ ...comparison, visual_screening: {
+    method: 'visual_category_count_v1', scope: 'Educational photo-screening index.',
+    A: item, B: { ...item, supported: ['spalling'], additional_candidates: [] },
+    priority: 'EQUAL', explanation: ['First photo.', 'Second photo.', 'Same count.'],
+  } })
+  open()
+  const panel = within(await screen.findByRole('region', { name: 'Photo screening' }))
+  expect(panel.getByText('Equal screening scores')).toBeTruthy()
+  expect(panel.getAllByText('Low · 25/100')).toHaveLength(2)
+  expect(panel.getAllByRole('listitem')).toHaveLength(3)
+  expect(panel.getByText(/Unconfirmed.*Corrosion/)).toBeTruthy()
+  expect(panel.getAllByText('No applicable source retrieved.')).toHaveLength(2)
+  expect(screen.queryByText('Save reviewed assessment')).toBeNull()
+  expect(api.bvdi).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Open engineering assessment' }))
+  await screen.findByText('Save reviewed assessment')
+  await waitFor(() => expect(api.bvdi).toHaveBeenCalled())
+  expect(lastBody().save).toBe(false)
+  expect(lastBody().confirmed).toBe(false)
+})
+
 it('shows one three-line order and copies only screened fields into an unconfirmed draft', async () => {
   const empty = { component: null, view: 'limited', range: null, unresolved: [], guidance: [], gap: 'a clearer view', rows: [] }
   vi.mocked(api.bvdi).mockResolvedValue({ ...draft, preliminary: {

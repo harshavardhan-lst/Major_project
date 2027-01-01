@@ -10,6 +10,7 @@ import DataView from '../DataView'
 import { ErrorNotice, SeverityBadge } from '../ui'
 import { ComparisonPrint } from './ComparisonPrint'
 import { DiagnosticViewer } from './DiagnosticViewer'
+import { Screening } from './Screening'
 import { EvidenceLinks, EvidenceOrder, PhotoEstimate, prepareDraft } from './EvidenceOrder'
 import { description, intervalText, newFinding, Observations } from './Observations'
 import './bvdi.css'
@@ -57,9 +58,20 @@ async function loadReview(reports: Pair<ComparisonFinding>, signal: AbortSignal)
 type Props = { comparison: InspectionComparison; children: ReactNode; technical?: ReactNode }
 
 export function BvdiReview({ comparison, children, technical }: Props) {
+  const [formal, setFormal] = useState(false)
   const load = useCallback((signal: AbortSignal) => loadReview(comparison.inspections, signal), [comparison])
   const review = useResource(load)
+  if (comparison.visual_screening && !formal) {
+    if (review.loading && !review.data) return <p role="status">Loading photo screening…</p>
+    return <>
+      <Screening value={comparison.visual_screening} reports={comparison.inspections}
+        diagnostics={review.data?.diagnostics ?? [withoutMasks(comparison.inspections[0]), withoutMasks(comparison.inspections[1])]} />
+      <button type="button" className="btn btn-secondary" onClick={() => setFormal(true)}>Open engineering assessment</button>
+    </>
+  }
   return <>
+    {formal && <button type="button" className="btn btn-secondary" onClick={() => setFormal(false)}>Back to photo screening</button>}
+    {comparison.screening_error && <p role="alert">{comparison.screening_error}</p>}
     <DataView label="Loading candidate regions and saved review"
       state={{ ...review, error: review.error && 'BVDI review unavailable. ' + review.error }}
       empty={!review.data} placeholder={<>{children}<VisualReview comparison={comparison} /></>}>
