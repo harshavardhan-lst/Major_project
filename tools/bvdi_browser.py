@@ -132,9 +132,16 @@ def restore_qa_pair(app, config, tmp):
     config["saved"] = []
     for i, (raw, photo) in enumerate(zip(old["reports"], config["photos"], strict=True)):
         report = Report.model_validate(raw)
+        has_evidence = any(a.prompt_variant == "structured_evidence" for a in report.vision.attempts)
+        expected_provenance = LocalCPU.inference_provenance
+        if has_evidence:
+            backend = app.state.service.backend
+            if not getattr(backend, "evidence_adapter", None):
+                raise SetupError("Replay requires the verified evidence adapter.")
+            expected_provenance = backend.inference_provenance
         if (not old["checks"].get(f"fresh local model report {i}") or report.run_kind != "model"
                 or report.inference_mode != MODE or report.image_sha256 != photo["sha256"]
-                or report.adapter_sha256 != config["adapter"] or report.inference_provenance != LocalCPU.inference_provenance
+                or report.adapter_sha256 != config["adapter"] or report.inference_provenance != expected_provenance
                 or (report.model.name, report.model.revision) != QWEN_SPEC):
             raise SetupError("The recorded model, adapter or input does not match.")
         fields = dict(report)

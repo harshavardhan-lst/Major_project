@@ -72,6 +72,14 @@ def review(inputs: Review, request: Request, user: Engineer):
     references = [service.retrieve(r.vision.observation, r.visual_severity) for r in snapshots]
     masks = [bvdi_store.diagnostic(service.store, p.inspection_id, user.id) for p in inputs.photos]
     result["preliminary"] = preliminary(snapshots, references, masks, inputs, result)
+    # Surface only schema-checked adapter responses, never use zones as grade inputs.
+    from .evidence_adapter import parse
+    for card, snapshot in zip(result["preliminary"]["cards"], snapshots, strict=True):
+        for attempt in snapshot.vision.attempts:
+            if attempt.prompt_variant == "structured_evidence":
+                answers = parse(attempt.raw_response)
+                for row in card["rows"]:
+                    row["adapter_check"] = answers.get(row["damage"])
     for photo, report, model in zip(result["photos"], reports, evidence, strict=True):
         photo.update(photo_id=report["image_sha256"], model_observations=model,
                      reference_status=report.get("reference_status"),

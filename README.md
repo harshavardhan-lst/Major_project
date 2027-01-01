@@ -82,6 +82,21 @@ The four masks describe defects only. Projected coverage requires a separately v
 
 Use PowerShell from the project root. This assumes the existing Windows virtual environment, web dependencies and locally verified model artifacts. A fresh clone excludes the private dataset, adapter, model weights, runtime binaries, credentials and inspection database. See the [CPU runtime guide](docs/engineering/phase14b_cpu_feasibility.md) and [adapter validation notes](docs/engineering/phase14d_cpu_reliability.md).
 
+The local worker detects the optional structured evidence adapter at
+`%USERPROFILE%\.bridgeinspect-private\qwen-evidence-773fac4e\evidence-f16.gguf` on startup.
+It is the F16 conversion of `BridgeInspect-Qwen-Evidence.zip/selected_adapter`
+(safetensors SHA-256 `773fac4eb9c3a80309432193dbb0d40e76b44f9751d7e3ef3604f5a77baa67d8`)
+using the same b12977 converter and pinned base config as the recognition adapter.
+The GGUF hash is pinned in `backend/evidence_adapter.py`. A mismatched file blocks startup.
+Without this file the prior single-adapter workflow remains available.
+
+Recognition uses the original adapter. One separate request uses only the continued
+evidence adapter, then the unadapted survey checks visual support. Inspect the
+**Evidence and field checks** details for class responses and proposed image zones.
+A disagreement stays unconfirmed. Agreement is correlated and cannot by itself
+establish damage, extent, material effect or severity. BVDI and the separate
+engineer review retain their existing criteria.
+
 Build the portal after installing dependencies or changing frontend code. Run the first command only when installing or restoring the frontend packages.
 
 ```powershell

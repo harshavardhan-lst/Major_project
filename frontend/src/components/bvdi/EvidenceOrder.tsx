@@ -46,6 +46,9 @@ export function EvidenceLinks({ card }: { card: EvidenceCard }) {
         return <section key={row.damage}>
           <strong>{labelText(row.damage)} · {row.screened ? 'Screened by software' : 'Unconfirmed'}</strong>
           <p>Qwen · {row.detector ?? 'unknown'} · SegFormer · {row.region ?? 'no retained region'}</p>
+          {row.adapter_check && <p>Evidence adapter &middot; {row.adapter_check.status}
+            {row.adapter_check.feature && <> &middot; {labelText(row.adapter_check.feature)} (candidate image zone: {row.adapter_check.zone})</>}
+          </p>}
           {row.display_cue && <p>{row.display_cue}</p>}
           {row.reported_zone && <p>Model position cue &middot; {row.reported_zone}</p>}
           {row.candidate_zone && <p>Segmentation peak &middot; {row.candidate_zone} (image coordinates only)</p>}

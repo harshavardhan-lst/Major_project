@@ -87,6 +87,7 @@ export interface EvidenceCard {
   unresolved: Damage[]
   rows: {
     damage: Damage; screened: boolean; detector: string | null; region: string | null
+    adapter_check?: { status: string; feature: string | null; zone: string | null } | null
     display_cue?: string | null; candidate_zone?: string | null; reported_zone?: string | null; cue: string | null; conflict: boolean; note: string | null; location: string | null
     extent: string | null; effect: string | null; features: string[]; attribute_evidence: string | null
   }[]
