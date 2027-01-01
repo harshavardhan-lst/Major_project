@@ -65,7 +65,13 @@ class Job:
         if kind == "switchable":
             if hash_file(ADAPTER_FILE) != ADAPTER_GGUF_SHA256:
                 raise ValueError("The converted epoch-2 adapter failed SHA-256 verification.")
-            args = ("--lora", str(ADAPTER_FILE), "--lora-init-without-apply")
+            paths = [ADAPTER_FILE]
+            extra = getattr(self.options, "evidence_adapter", None)
+            if extra:
+                if hash_file(extra[0]) != extra[1]:
+                    raise ValueError("Unexpected evidence adapter checksum.")
+                paths.append(extra[0])
+            args = tuple(arg for path in paths for arg in ("--lora", str(path))) + ("--lora-init-without-apply",)
         self.emit("starting_worker", worker=kind)
         compact = getattr(self.options, "compact_cpu", False)
         if compact:
@@ -81,11 +87,13 @@ class Job:
             if kind == "switchable":
                 loaded = server.request("/lora-adapters", timeout=2)
                 measurements["adapter_startup_listing"] = loaded
-                if len(loaded) != 1 or loaded[0]["id"] != 0 or Path(loaded[0]["path"]) != ADAPTER_FILE:
-                    raise ValueError("Expected exactly one verified runtime LoRA adapter.")
-                server.request("/lora-adapters", payload=[{"id": 0, "scale": 0.0}], timeout=5)
+                expected = list(enumerate(paths))
+                if [(x["id"], Path(x["path"])) for x in loaded] != expected:
+                    raise ValueError("Unexpected runtime LoRA inventory.")
+                server.request("/lora-adapters", payload=[{"id": i, "scale": 0.0} for i, _ in expected], timeout=5)
                 disabled = server.request("/lora-adapters", timeout=2)
-                if len(disabled) != 1 or disabled[0]["scale"] != 0:
+                if ([(x["id"], Path(x["path"])) for x in disabled] != expected
+                        or any(x["scale"] != 0 for x in disabled)):
                     raise ValueError("The runtime did not confirm that the global adapter was disabled.")
                 measurements["loaded_adapter"] = disabled[0]
             self.emit("worker_ready", worker=kind, seconds=measurements["startup_seconds"])
@@ -97,6 +105,11 @@ class Job:
         options = {"cache_prompt": cache}
         if self.options.strategy == "switchable":
             options["lora"] = [{"id": 0, "scale": int(adapter_on)}]
+            if getattr(self.options, "evidence_adapter", None):
+                evidence = stage == "structured_evidence"
+                if evidence and (adapter_on or cache):
+                    raise ValueError("Evidence requires an isolated adapter and fresh context.")
+                options["lora"].append({"id": 1, "scale": int(evidence)})
         if schema:
             options["response_format"] = {"type": "json_schema", "schema": schema}
         if probe:

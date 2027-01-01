@@ -3,6 +3,7 @@
 from dataclasses import replace
 from time import sleep
 from .progress import stage as progress
+from . import evidence_adapter
 from .paging import PagingGuard
 from types import SimpleNamespace
 
@@ -93,10 +94,10 @@ class InspectionJob(EchoGuardJob):
                       "Select uncertain or outside_view and use null for absent detail.")
         # Reuse only an identical image prefix in this upload's single slot.
         # Never reuse a prefix across a crop, adapter change or cold probe.
-        if not options.get("adapter_on") and not options.get("probe"):
+        if stage != "structured_evidence" and not options.get("adapter_on") and not options.get("probe"):
             options["cache"] = photo == getattr(self, "_base_photo", None)
         reply = super().request(server, row, photo, stage, prompt, limit, **options)
-        self._base_photo = None if options.get("adapter_on") else photo
+        self._base_photo = None if options.get("adapter_on") or stage == "structured_evidence" else photo
         if getattr(self, "diagnostics", None) is not None:
             self.diagnostics.setdefault("completed_calls", []).append({
                 "stage": stage, "seconds": reply["seconds"], "timings": reply.get("timings"),
@@ -155,8 +156,16 @@ class InspectionJob(EchoGuardJob):
         return attempts
 
     def evidence(self, server, row, image, attempts):
+        raw = None
+        if getattr(getattr(self, "options", None), "evidence_adapter", None):
+            raw = self.request(server, row, row["_full_frame"], "structured_evidence",
+                               evidence_adapter.PROMPT, 180)["raw"]
         vision = super().evidence(server, row, image, attempts)
         self.screening_notes = screening_notes(row)
+        self.conflicts = {}
+        if raw is not None:
+            vision, self.conflicts = evidence_adapter.reconcile(row, vision, raw)
+            self.screening_notes.update(self.conflicts)
         if getattr(self, "diagnostics", None) is not None:
             # Private QA only. Keep the actual prompts, responses and post-echo decisions.
             self.diagnostics["screening"] = {k: row[k] for k in (
@@ -220,11 +229,17 @@ class LocalCPU:
     inference_provenance = f"local_validation_q4_k_m_q8_0_switchable_epoch_2_gguf_sha256:{ADAPTER_GGUF_SHA256}"
 
     def __init__(self, timeout, load_mode="mmap"):
+        self.evidence_adapter = None
+        if evidence_adapter.FILE.exists():
+            self.evidence_adapter = (evidence_adapter.FILE, evidence_adapter.SHA256)
+            self.inference_provenance += f"+evidence_gguf_sha256:{evidence_adapter.SHA256}"
         self.timeout = timeout
         self.load_mode = load_mode
         self.diagnostics = None
 
     def warmup(self):
+        if self.evidence_adapter and hash_file(self.evidence_adapter[0]) != self.evidence_adapter[1]:
+            raise ValueError("Unexpected evidence adapter checksum.")
         for key in ("windows", "language", "vision"):
             verified(PINS[key])
         if hash_file(ADAPTER_FILE) != ADAPTER_GGUF_SHA256:
@@ -234,7 +249,7 @@ class LocalCPU:
 
     def inspect(self, path, retriever):
         options = SimpleNamespace(strategy="switchable", cold_detector=False, compact_cpu=True,
-                                  load_mode=self.load_mode, paging_guard=PagingGuard(),
+                                  load_mode=self.load_mode, evidence_adapter=self.evidence_adapter, paging_guard=PagingGuard(),
                                   job_timeout=self.timeout, request_timeout=min(45, self.timeout))
         job = InspectionJob(path.parent, options)
         job.diagnostics = self.diagnostics
@@ -259,7 +274,9 @@ class LocalCPU:
                         "samples": worker["memory_samples"],
                     })
         if report.target_review and getattr(job, "screening_notes", None):
-            report = replace(report, target_review=replace(report.target_review, screening_notes=job.screening_notes))
+            pending = tuple(dict.fromkeys((*report.target_review.unresolved_damage_types, *getattr(job, "conflicts", {}))))
+            report = replace(report, target_review=replace(report.target_review, screening_notes=job.screening_notes,
+                                                           unresolved_damage_types=pending))
         severity = report.visual_severity
         if "identity:" in (report.vision.observation.uncertainty_reason or "") and severity.level != "Uncertain":
             severity = replace(severity, level="Uncertain", rules_fired=("unresolved_identity",),
