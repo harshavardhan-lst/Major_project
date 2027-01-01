@@ -282,6 +282,32 @@ const viewer = index => page.locator('.bv-viewer').nth(index)
 async function automated(order, ids, offset) {
   const event = await until(() => find('GET', '/api/inspections/compare', offset), 'Compare saved reports')
   const data = results.automated[order] = await read(event)
+  if (results.reports.every(r => r.target_review?.predictions)) {
+    const screen = data.visual_screening
+    check(order + ' photo screening present', screen && threeLines(screen.explanation))
+    const panel = page.getByRole('region', { name: 'Photo screening', exact: true })
+    await panel.waitFor()
+    if (order === 'AB' && !config.replay) timings.click_to_screening_ms = ms(analysisStart)
+    check(order + ' default screening', same(await panel.locator('ol li').allTextContents(), screen.explanation) &&
+      await page.locator('.bv-observations').count() === 0 && await panel.locator('.bv-viewer').count() === 2)
+    for (const [i, key] of ['A','B'].entries()) {
+      const item = screen[key]
+      const photo = panel.getByRole('article').nth(i)
+      check(order + key + ' screening score', (await photo.innerText()).includes(item.screening_level + ' · ' + item.score + '/100'))
+      check(order + key + ' FHWA links', same(await photo.locator('a').evaluateAll(links => links.map(a => a.href)),
+        item.references.map(ref => ref.url)))
+    }
+    if (order === 'BA') {
+      const prior = results.automated.AB.visual_screening
+      check('screening swap', same(prior.A, screen.B) && same(prior.B, screen.A) &&
+        screen.priority === ({ A_FIRST: 'B_FIRST', B_FIRST: 'A_FIRST', EQUAL: 'EQUAL' })[prior.priority])
+    } else {
+      await panel.locator('img').evaluateAll(images => Promise.all(images.map(img => img.decode())))
+      await panel.screenshot({path: path.join(out,'Screening.png'), animations:'disabled'})
+      await page.pdf({path: path.join(out,'Screening.pdf'), format:'A4', printBackground:true})
+    }
+    await button('Open engineering assessment').click()
+  }
   check(order + ' automated order', orderMatches(event, ids) && data.basis === 'model' &&
     data.human_inspector_review_required && same(data.inspections.map(row => row.inspection_id), ids) &&
     threeLines(data.explanation))

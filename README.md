@@ -17,9 +17,15 @@ if ($LASTEXITCODE) { throw 'Frontend build failed' }
 ```
 
 Open [the engineer login](http://127.0.0.1:8000/login). Choose **New inspection** and upload two different photographs.
-The BVDI workspace displays a three-sentence preliminary comparison, diagnostic masks and field checks.
-Screened suggestions appear in a clearly labelled draft. Check or correct them, confirm comparable views
-where appropriate, and use **Print / Save PDF** or **Download comparison JSON** for a private copy.
+**Photo screening priority** opens automatically for two complete model reports. Each distinct supported
+category contributes 25 points. Zero means no supported indicators, 25 is Low, 50 is Moderate, and
+75 or 100 is High. Equal counts tie. Unconfirmed candidates and mask size never add points.
+These educational levels describe category count only. They cannot establish physical extent, structural
+condition or maintenance urgency. FHWA references explain applicable field procedures only.
+Use **Print / Save PDF** or **Download comparison JSON** without filling in a form.
+
+**Open engineering assessment** accesses the separate BVDI workspace and existing review records.
+Screening never confirms observations or updates an engineering assessment.
 When the overall condition order is unresolved, the portal can separately suggest where to verify possible
 metal loss on exposed reinforcing bars. This experimental suggestion applies only to that field check.
 An earlier review can be suggested only when the supported ranges cannot reverse or tie and all other
