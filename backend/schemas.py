@@ -116,6 +116,8 @@ class ScreeningReference(BaseModel):
     url: str
     excerpt: str | None
     damage_types: list[str]
+    reference_scope: str | None = None
+    scope_note: str | None = None
 
 
 class PhotoScreen(BaseModel):

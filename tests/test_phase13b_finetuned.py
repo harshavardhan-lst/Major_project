@@ -152,7 +152,13 @@ class FineTunedTests(TestCase):
                 self.assertEqual([screening[k]["score"] for k in "AB"], [25, 25])
                 self.assertEqual(screening["A"]["supported"], ["crack"])
                 self.assertEqual(screening["B"]["supported"], ["spalling"])
-                self.assertEqual(screening["A"]["references"], [])
+                # The mock source remains excluded. Only the reviewed FHWA catalog can fill the gap.
+                ref, = screening["A"]["references"]
+                self.assertTrue(ref["locator"].startswith("FLD-DC-VIC-005"))
+                self.assertEqual(ref["reference_scope"], "Component-matched catalog guidance")
+                self.assertIn("Concrete elements only", ref["scope_note"])
+                self.assertTrue(ref["url"].startswith("https://www.fhwa.dot.gov/"))
+                self.assertEqual(client.get(f"/api/inspections/{a['inspection_id']}").json()["report"], a)
                 self.assertEqual(len(screening["explanation"]), 3)
                 self.assertEqual(comparison.json()["inspections"][1]["target_review"], b["target_review"])
                 self.assertEqual(service.retriever.retrieve.call_count, 4)
