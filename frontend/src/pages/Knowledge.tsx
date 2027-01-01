@@ -1,5 +1,6 @@
+import DataView from '../components/DataView'
 import { Archive, BookOpen, Database, Layers3, LibraryBig } from 'lucide-react'
-import { EmptyState, ErrorNotice, LoadingBlock, PageHeading, SectionHeading } from '../components/ui'
+import { EmptyState, PageHeading, SectionHeading } from '../components/ui'
 import { useSystem } from '../hooks/useSystem'
 import { categoryLabels, serviceLabels } from '../utils/display'
 
@@ -14,10 +15,9 @@ export default function Knowledge() {
   const info = state.info?.knowledge
   return <div className="page-stack">
     <PageHeading title="Knowledge base" description="View the engineering sources and vector index available to this backend." />
-    {state.loading && <LoadingBlock label="Loading knowledge status" />}
-    {state.apiNotConnected ?
-      <section className="panel content-panel"><EmptyState title="Knowledge status unavailable" description="The inspection backend provides index status and source counts." /></section> :
-      state.infoError && <ErrorNotice message={state.infoError} retry={state.refresh} />}
+    <DataView state={{ loading: state.loading, error: state.infoError, retry: state.refresh }}
+      label="Loading knowledge status" empty={!info}
+      placeholder={<EmptyState title="Knowledge status unavailable" description="The inspection backend provides index status and source counts." />}>
     {info && <>
       <section className="panel content-panel knowledge-summary">
         <SectionHeading title="Vector index" action={<span className={`badge ${info.status === 'ready' ? 'severity-low' : 'severity-uncertain'}`}>
@@ -38,6 +38,7 @@ export default function Knowledge() {
         </article>)}</div>
       </section>
     </>}
+    </DataView>
   </div>
 }
 

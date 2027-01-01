@@ -1,3 +1,4 @@
+import { labelText } from './utils/display'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -89,6 +90,16 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
 describe('inspection workspace', () => {
+  it.each([390, 1280])('mounts the engineer routes at %i px', async width => {
+    vi.stubGlobal('innerWidth', width)
+    history([row])
+    for (const path of ['/', '/inspections/new', '/inspections', '/inspections/' + fixtureId, '/compare', '/account', '/knowledge', '/about']) {
+      const view = open(path)
+      await waitFor(() => expect(view.container.querySelector('main h1')).toBeTruthy())
+      view.unmount()
+    }
+  }, 15000)
+
   it('keeps trained damage checks visible when visual evidence and severity are uncertain', async () => {
     vi.spyOn(api, 'inspection').mockResolvedValue({
       ...fixture, report: { ...fixture.report, run_kind: 'model', inference_mode: 'remote_finetuned',
@@ -163,7 +174,7 @@ describe('inspection workspace', () => {
       })
       return saved(fixtureId)
     })
-      .mockRejectedValueOnce(new Error('Memory guard stopped B'))
+      .mockRejectedValueOnce(new ApiError('Memory guard stopped B', 'inference_unavailable', 503))
       .mockResolvedValueOnce(saved(otherId))
     const compare = vi.spyOn(api, 'compare').mockRejectedValue(new Error('Comparison unavailable'))
     open('/inspections/new')
@@ -184,8 +195,20 @@ describe('inspection workspace', () => {
     await waitFor(() => expect(submit.disabled).toBe(false))
     fireEvent.click(submit)
     await screen.findByText('Memory guard stopped B')
+    expect(screen.getByText(/Image A saved .* Automated screening/).textContent)
+      .toContain(labelText(fixture.report.vision.observation.damage_types[0]))
+    expect(sessionStorage.getItem('inspection-pending-' + session.user.user_id)).toBeNull()
+    expect(screen.queryByText(/server may still be processing/)).toBeNull()
     expect(compare).not.toHaveBeenCalled()
     expect(screen.getByText('1 of 2 inspections saved.')).toBeTruthy()
+    vi.mocked(api.system).mockRejectedValueOnce(new Error('Status refresh failed'))
+    fireEvent.click(screen.getByTitle('Refresh service status'))
+    await screen.findByText('Status refresh failed')
+    expect((screen.getByRole('button', { name: 'Retry unfinished image' }) as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(screen.getByTitle('Refresh service status'))
+    await screen.findByText('Backend online')
+    expect(screen.queryByText('1 of 2 inspections saved.')).toBeTruthy()
+    expect(screen.queryAllByAltText(/Preview of image/)).toHaveLength(2)
     fireEvent.click(screen.getByRole('button', { name: 'Retry unfinished image' }))
     await screen.findByText('Comparison unavailable')
     expect(compare).toHaveBeenCalledWith(fixtureId, otherId, expect.any(AbortSignal))
@@ -396,6 +419,43 @@ describe('inspection workspace', () => {
     complete(fixture)
     expect(await screen.findByRole('heading', { name: 'Inspection report' })).toBeTruthy()
     expect(screen.getByRole('img', { name: 'Uploaded bridge image' }).getAttribute('src')).toBe('blob:fixture')
+  })
+
+  it('checks history on return without uploading again or guessing the saved report', async () => {
+    const marker = 'inspection-pending-' + session.user.user_id
+    const create = vi.spyOn(api, 'create')
+    sessionStorage.setItem(marker, 'interrupted')
+    try {
+      history([row])
+      open('/inspections/new')
+      expect(await screen.findByRole('heading', { name: /Check recent reports/ })).toBeTruthy()
+      expect((await screen.findByRole('link', { name: /10000000/ })).getAttribute('href')).toBe('/inspections/' + fixtureId)
+      expect(create).not.toHaveBeenCalled()
+    } finally {
+      sessionStorage.removeItem(marker)
+    }
+  })
+
+  it.each(['{"report":', '{}', '{"report":{"inspection_id":"bad"}}'])('recovers through history after an unreadable success body %s', async body => {
+    const marker = 'inspection-pending-' + session.user.user_id
+    vi.spyOn(upload, 'inspectFile').mockResolvedValue([640, 360])
+    vi.stubGlobal('URL', Object.assign(class extends URL {}, { createObjectURL: () => 'blob:fixture', revokeObjectURL: vi.fn() }))
+    const send = vi.fn().mockImplementation(async () => new Response(body, { status: 201 }))
+    vi.stubGlobal('fetch', send)
+    try {
+      open('/inspections/new')
+      const file = new File(['synthetic'], 'interrupted.png', { type: 'image/png' })
+      fireEvent.change(await screen.findByLabelText('Select bridge image'), { target: { files: [file] } })
+      await screen.findByText(file.name)
+      fireEvent.click(screen.getByRole('button', { name: /Analyze bridge/i }))
+      const error = await screen.findByRole('alert')
+      expect(error.textContent).toContain('unexpected response')
+      expect(sessionStorage.getItem(marker)).toBeTruthy()
+      expect(screen.getByRole('heading', { name: /Check recent reports/ })).toBeTruthy()
+      expect(send).toHaveBeenCalledTimes(1)
+    } finally {
+      sessionStorage.removeItem(marker)
+    }
   })
 
   it('cancels the browser wait and retries the same selection with its original key', async () => {

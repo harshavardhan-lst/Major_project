@@ -1,6 +1,7 @@
+import DataView from '../components/DataView'
 import { useCallback, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
-import { EmptyState, ErrorNotice, LoadingBlock, PageHeading, SectionHeading } from '../components/ui'
+import { EmptyState, ErrorNotice, PageHeading, SectionHeading } from '../components/ui'
 import { useAuth } from '../hooks/useAuth'
 import { useResource } from '../hooks/useResource'
 import { useSystem } from '../hooks/useSystem'
@@ -72,9 +73,8 @@ export default function Admin() {
     <Section title={scope === 'accounts' ? 'User accounts' : scope === 'audit' ? 'Security events' : 'Unassigned inspections'}>
       {error && <ErrorNotice message={error} />}
       {message && <p role="status">{message}</p>}
-      {data.loading && <LoadingBlock label="Loading administration records" />}
-      {data.error && <ErrorNotice message={data.error} retry={data.retry} />}
-      {data.data && count === 0 && <EmptyState title="No records on this page" description="Choose another page or section." />}
+      <DataView state={data} label="Loading administration records" empty={!count}
+        placeholder={<EmptyState title="No records on this page" description="Choose another page or section." />}>
       {data.data?.users.map((user) => <article className="admin-row" key={user.user_id}>
         <div><strong>{user.full_name}</strong><p>{user.email} · {labelText(user.role)} · {labelText(user.status)}</p><code>{user.user_id}</code></div>
         {auth.session?.user.user_id !== user.user_id && <div className="inline-actions">
@@ -98,6 +98,7 @@ export default function Admin() {
           <button className="btn btn-secondary btn-small" disabled={busy}>Assign record</button>
         </form>
       </article>)}
+      </DataView>
       <div className="inline-actions">
         <button className="btn btn-secondary btn-small" type="button" disabled={offset === 0 || data.loading} onClick={() => setOffset(offset - PAGE)}>Previous page</button>
         <button className="btn btn-secondary btn-small" type="button" disabled={count < PAGE || data.loading} onClick={() => setOffset(offset + PAGE)}>Next page</button>

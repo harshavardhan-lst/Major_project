@@ -1,8 +1,9 @@
+import DataView from '../components/DataView'
 import { Activity, ArrowRight, BookOpen, CheckCircle2, ClipboardList, Clock3, Cpu, Layers3, Plus } from 'lucide-react'
 import { lazy, Suspense, useCallback, useState } from 'react'
 import { Link } from 'react-router-dom'
 import InspectionTable from '../components/InspectionTable'
-import { EmptyState, ErrorNotice, LoadingBlock, SectionHeading } from '../components/ui'
+import { EmptyState, LoadingBlock, SectionHeading } from '../components/ui'
 import { useResource } from '../hooks/useResource'
 import { useSystem } from '../hooks/useSystem'
 import { api } from '../services/api'
@@ -47,7 +48,6 @@ export default function Dashboard() {
           <button key={value} type="button" aria-pressed={scope === value} onClick={() => setScope(value)}>{label}</button>)}
       </div>
     </div>
-    {records.error && records.errorCode !== 'api_not_connected' && <ErrorNotice message={records.error} retry={records.retry} />}
     <div className="metric-grid">
       {metrics.map(({ label, value, icon: Icon, tone, detail }) => <article className="panel metric" key={label}>
         <span className={`metric-icon tone-${tone}`}><Icon size={19} /></span>
@@ -60,9 +60,10 @@ export default function Dashboard() {
           <button type="button" aria-pressed={distribution === 'severity'} onClick={() => setDistribution('severity')}>Severity</button>
           <button type="button" aria-pressed={distribution === 'damage'} onClick={() => setDistribution('damage')}>Damage</button>
         </div>}>{distribution === 'severity' ? 'Visual severity across the selected records' : 'Damage labels across the selected records'}</SectionHeading>
-        {records.loading ? <LoadingBlock label="Loading inspection distribution" /> :
-          !statistics?.total || !chartData.length ? <EmptyState title="No distribution available" description="Charts use saved inspection records in the selected view." /> :
-            <Suspense fallback={<LoadingBlock label="Loading inspection chart" />}><DistributionChart data={chartData} /></Suspense>}
+        <DataView state={records} label="Loading inspection distribution" empty={!statistics?.total || !chartData.length}
+          placeholder={<EmptyState title="No distribution available" description="Charts use saved inspection records in the selected view." />}>
+            <Suspense fallback={<LoadingBlock label="Loading inspection chart" />}><DistributionChart data={chartData} /></Suspense>
+        </DataView>
       </section>
       <section className="panel content-panel system-panel">
         <SectionHeading title="System status">Current backend and evidence services</SectionHeading>
@@ -80,12 +81,10 @@ export default function Dashboard() {
     </div>
     <section className="panel content-panel recent-panel">
       <SectionHeading title="Recent inspections" action={<Link to="/inspections" className="text-link">View history <ArrowRight size={16} /></Link>}>Latest reports in the selected view</SectionHeading>
-      {records.loading ? <LoadingBlock label="Loading recent inspections" /> :
-        statistics?.recent.length ? <InspectionTable records={statistics.recent} /> :
-          records.error ? <EmptyState title="Inspection history unavailable" description={
-            records.errorCode === 'api_not_connected' ? 'Connect the inspection backend to load saved reports.' : 'Saved reports could not be loaded.'
-          } /> :
-          <EmptyState title="No inspections in this view" description="New inspections appear here after the backend saves their reports." />}
+      <DataView state={records} label="Loading recent inspections" empty={!statistics?.recent.length}
+        placeholder={<EmptyState title="No inspections in this view" description="New inspections appear here after the backend saves their reports." />}>
+        <InspectionTable records={statistics?.recent ?? []} />
+      </DataView>
     </section>
   </div>
 }

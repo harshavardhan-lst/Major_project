@@ -1,10 +1,11 @@
+import DataView from '../components/DataView'
 import { useCallback, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { EmptyState, ErrorNotice, LoadingBlock, PageHeading, ProvenanceBadge, ReportField, SectionHeading, SeverityBadge } from '../components/ui'
+import { EmptyState, PageHeading, ProvenanceBadge, ReportField, SectionHeading, SeverityBadge } from '../components/ui'
 import { useInspectionPreview } from '../hooks/useInspectionPreview'
 import { useResource } from '../hooks/useResource'
 import { api } from '../services/api'
-import type { ComparisonFinding, InspectionSummary } from '../types/api'
+import type { ComparisonFinding, InspectionComparison, InspectionSummary } from '../types/api'
 import { displayDate, labelText, safeSourceUrl, shortId } from '../utils/display'
 import { UploadedPreview } from './InspectionResult'
 import { VisualReview, priorityTitle } from '../components/VisualReview'
@@ -59,12 +60,19 @@ function Findings({ finding, side }: { finding: ComparisonFinding; side: 'A' | '
 export function ComparisonResult({ pair }: { pair: [string, string] }) {
   const load = useCallback((signal: AbortSignal) => api.compare(pair[0], pair[1], signal), [pair])
   const result = useResource(load)
-  if (result.loading) return <LoadingBlock label="Comparing inspections" />
-  if (result.error) return <ErrorNotice message={result.error} retry={result.retry} />
-  if (!result.data) return null
+  return <DataView state={result} label="Comparing inspections" empty={!result.data}>
+    {result.data && <LoadedComparison pair={pair} result={{ data: result.data }} />}
+  </DataView>
+}
+
+function LoadedComparison({ result, pair }: { pair: [string, string]; result: { data: InspectionComparison } }) {
   const { inspections, reason, explanation } = result.data
   const synthetic = inspections.some((finding) => finding.run_kind === 'synthetic')
   const title = priorityTitle(result.data)
+  const technical = <details className="panel content-panel">
+    <summary>Technical evidence and engineering references</summary>
+    <div className="comparison-grid"><Findings finding={inspections[0]} side="A" /><Findings finding={inspections[1]} side="B" /></div>
+  </details>
   const automated = <>
     <section className="panel content-panel" role="status" aria-label="Inspection comparison">
       <SectionHeading title={title}>{synthetic ? 'Demonstration' : 'Automated observations'} · Provisional inspection priority</SectionHeading>
@@ -79,13 +87,10 @@ export function ComparisonResult({ pair }: { pair: [string, string] }) {
       <div className="priority-lines">{explanation?.map((line, index) => <p key={index}>{line}</p>) ?? reason}</div>
       <p><strong>Human engineer review required.</strong> Visual screening cannot establish structural safety.</p>
     </section>
-    <details className="panel content-panel">
-      <summary>Technical evidence and engineering references</summary>
-      <div className="comparison-grid"><Findings finding={inspections[0]} side="A" /><Findings finding={inspections[1]} side="B" /></div>
-    </details>
+    {technical}
   </>
   return synthetic ? <>{automated}<VisualReview comparison={result.data} /></> :
-    <BvdiReview key={pair.join(':')} comparison={result.data}>{automated}</BvdiReview>
+    <BvdiReview key={pair.join(':')} technical={technical} comparison={result.data}>{automated}</BvdiReview>
 }
 
 export default function CompareInspections() {
@@ -107,9 +112,8 @@ export default function CompareInspections() {
   return <div className="page-stack">
     <PageHeading title="Compare inspections" description="Select two saved reports to compare visible damage and review maintenance priority." />
     <section className="panel content-panel">
-      {history.error && <ErrorNotice message={history.error} retry={history.retry} />}
-      {history.loading && <LoadingBlock label="Loading available inspections" />}
-      {history.data && history.data.total < 2 ? <EmptyState title="Two inspections are needed" description="Create another inspection to compare the saved reports." action /> :
+      <DataView state={history} label="Loading available inspections" empty={!history.data || history.data.total < 2}
+        placeholder={<EmptyState title="Two inspections are needed" description="Create another inspection to compare the saved reports." action />}>
         <form onSubmit={(event) => {
           event.preventDefault()
           if (first && second && first.inspection_id !== second.inspection_id) setPair([first.inspection_id, second.inspection_id])
@@ -132,7 +136,8 @@ export default function CompareInspections() {
               <button type="button" className="btn btn-secondary btn-small" disabled={offset + PAGE_SIZE >= history.data.total} onClick={() => setOffset(offset + PAGE_SIZE)}>Next page</button>
             </nav>}
           </div>
-        </form>}
+        </form>
+      </DataView>
     </section>
     {pair && <ComparisonResult pair={pair} />}
   </div>

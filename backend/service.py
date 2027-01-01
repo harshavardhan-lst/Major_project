@@ -303,14 +303,22 @@ class InspectionService:
     def retrieve(self, observation, severity):
         stage("Retrieving engineering references")
         knowledge = self.knowledge
-        if knowledge.status != "ready":
+        # Only a query can set "degraded". Never bypass missing/failed index or warm-up checks.
+        if knowledge.status not in ("ready", "degraded"):
             return RetrievalResult("unavailable", knowledge.explanation)
-        result = self.retriever.retrieve(observation, severity)
+        try:
+            result = self.retriever.retrieve(observation, severity)
+        except (ImportError, OSError, RuntimeError, ValueError):
+            result = RetrievalResult("unavailable", "Guidance could not be retrieved for this observation.")
         if result.status == "unavailable":
             self.knowledge = knowledge.model_copy(update={
                 "status": "degraded", "explanation": result.explanation,
             })
             self.telemetry.emit("retrieval_degraded", level=logging.WARNING)
+        elif knowledge.status == "degraded":
+            self.knowledge = knowledge.model_copy(update={
+                "status": "ready", "explanation": "The verified guidance service is available again.",
+            })
         return result
 
     def pipeline(self):

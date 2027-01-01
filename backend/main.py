@@ -21,13 +21,15 @@ from src.bridge_inspection.vision.severity import SeverityLevel
 from .auth import AuthService
 from .auth_routes import CurrentUser, Engineer, admin_router, auth_router, current_user
 from .comparison import compare_saved
+from .visual_screening import compare_photos
+from src.bridge_inspection.retrieval.screening_references import add_screening_references
 from .bvdi_routes import router as bvdi_router
 from .visual_review import PhotoReview, reviewed_snapshot, review_result
 from .config import InferenceMode, Settings
 from .database import HistoryFilters, InactiveEngineer, InspectionRequest, inspection_from, review_from
 from .http_security import HttpSecurity, apply_headers
 from .google_auth import google_router
-from .inspection_requests import InspectionRequests
+from .inspection_requests import InspectionRequests, validate_request_key
 from .schemas import (
     DashboardStatistics, ErrorResponse, Health, Inspection, InspectionComparison, InspectionPage, KnowledgeStatus,
     Readiness, RemoteGpuStatus, Report, Review, ReviewHistoryEntry, ReviewStatus, ReviewUpdate, SystemInfo,
@@ -189,8 +191,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         request: Request, response: Response, user: Engineer,
         key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
     ):
-        if len(request.headers.getlist("idempotency-key")) > 1:
-            raise ApiError(422, "invalid_idempotency_key", "Send at most one Idempotency-Key header.")
+        validate_request_key(request, key)
         await run_in_threadpool(
             request.app.state.auth.limit, "inspection", user.id, config.inspection_limit, request.state.request_id, user.id,
         )
@@ -203,6 +204,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @router.get("/inspection-progress")
     async def progress(request: Request, user: Engineer, key: Annotated[str, Header(alias="Idempotency-Key")]):
+        validate_request_key(request, key)
         state = request.app.state.inspections.progress.get((user.id, key))
         return {"stage": state.get("stage") if state else None}
 
@@ -240,7 +242,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @router.get("/inspections/compare", response_model=InspectionComparison)
     def comparison(first_id: UUID, second_id: UUID, current: Annotated[InspectionService, Depends(service)], user: Engineer):
-        return compare_saved(*saved_pair(first_id, second_id, current, user))
+        first, second, retriever = saved_pair(first_id, second_id, current, user)
+        result = compare_saved(first, second, retriever)
+        if first.get("run_kind") == second.get("run_kind") == "model":
+            try:
+                screening = compare_photos(first, second)
+            except ValueError:
+                # Legacy reports can still be opened for engineering review.
+                result["screening_error"] = "Photo screening requires two complete damage reports."
+            else:
+                result["visual_screening"] = add_screening_references(screening, first, second)
+        return result
 
     @router.post("/inspections/compare/review", response_model=InspectionComparison)
     def reviewed_comparison(reviews: tuple[PhotoReview, PhotoReview],

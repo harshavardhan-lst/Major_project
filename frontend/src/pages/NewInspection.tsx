@@ -1,3 +1,4 @@
+import { useSubmission } from '../hooks/useSubmission'
 import { ArrowRight, Camera, FileImage, FlaskConical, ImagePlus, Info, RotateCcw, ShieldCheck, Trash2, UploadCloud } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
@@ -5,14 +6,22 @@ import { BusyLabel, ErrorNotice, PageHeading, SectionHeading } from '../componen
 import { useSystem } from '../hooks/useSystem'
 import LocalPair from './LocalPair'
 import { useInspectionPreview } from '../hooks/useInspectionPreview'
-import { ApiError, api, errorText } from '../services/api'
+import { ApiError, errorText } from '../services/api'
 import { formatBytes, labelText, modeLabels } from '../utils/display'
 import { acceptedImages, checkLimits, defaultUploadLimits, inspectFile } from '../utils/imageUpload'
 
 interface Selection { file: File; dimensions: [number, number]; preview: string; key: string }
 
 export default function NewInspection() {
+  const { submit: send, recovery } = useSubmission()
+  const [serverStage, setServerStage] = useState('')
   const system = useSystem()
+  // A status refresh temporarily clears info. Keep photo keys and saved IDs
+  // mounted, but only current readiness may authorize another submission.
+  const [lastInfo, setLastInfo] = useState(system.info)
+  useEffect(() => {
+    if (system.info) setLastInfo(system.info)
+  }, [system.info])
   const { setPreview } = useInspectionPreview()
   const navigate = useNavigate()
   const location = useLocation()
@@ -41,7 +50,7 @@ export default function NewInspection() {
   const remoteMode = system.info?.inference_mode === 'remote_finetuned' ? 'remote_finetuned' : 'remote_gpu'
   const inferenceAvailable = readiness?.accepts_inspections === true && !!system.health
   const status = stage === 'receiving' ? 'Report received. Opening inspection…' :
-    stage === 'sending' ? 'Submitting the image and waiting for the inspection response.' :
+    stage === 'sending' ? serverStage || 'Submitting the image and waiting for the inspection response.' :
     stage === 'failed' ? 'The last request ended without opening a report.' :
     system.loading ? 'Checking inference availability…' :
     readiness?.status === 'initializing' ? 'Preparing the inspection services…' :
@@ -74,11 +83,12 @@ export default function NewInspection() {
     if (!selection || requestInFlight.current || !inferenceAvailable) return
     const controller = new AbortController()
     requestInFlight.current = controller
+    setServerStage('')
     setStage('sending')
     setError('')
     try {
       checkLimits(selection.file, limits, selection.dimensions)
-      const inspection = await api.create(selection.file, controller.signal, selection.key, system.info?.inspection_timeout_seconds)
+      const inspection = await send(selection.file, controller.signal, selection.key, system.info?.inspection_timeout_seconds, setServerStage)
       if (!controller.signal.aborted && mounted.current) {
         setStage('receiving')
         setPreview({ id: inspection.report.inspection_id, file: selection.file })
@@ -105,13 +115,18 @@ export default function NewInspection() {
     setError('Stopped waiting. The backend may still save this inspection. Analyze the same selection again to recover its result.')
   }
 
-  if (!system.info && system.loading) return <BusyLabel>Checking inspection mode…</BusyLabel>
-  if (system.info?.inference_mode === 'local_cpu_validation') {
-    return <LocalPair key={location.key} info={system.info} available={inferenceAvailable} />
+  const workspace = system.info ?? lastInfo
+  if (workspace?.inference_mode === 'local_cpu_validation') {
+    return <>
+      {system.infoError && <ErrorNotice message={system.infoError} retry={system.refresh} />}
+      <LocalPair key={location.key} info={workspace} available={inferenceAvailable} />
+    </>
   }
+  if (!system.info && system.loading) return <BusyLabel>Checking inspection mode…</BusyLabel>
 
   return <div className="page-stack">
     <PageHeading title="New inspection" description="Upload one bridge image to create an independent inspection draft." />
+    {recovery}
     {system.infoError && !system.apiNotConnected && <ErrorNotice message={system.infoError} retry={system.refresh} />}
     {gpu && <div className="demo-banner preview-banner" role="status">
       <Info size={20} /><div><strong>{modeLabels[remoteMode]} · {gpu.busy && gpu.model === 'ready' ? 'Busy' : labelText(gpu.model)}</strong>

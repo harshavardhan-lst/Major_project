@@ -82,6 +82,126 @@ const form = (side: string) => within(screen.getByRole('group', { name: 'Bridge 
 const change = (control: HTMLElement, value: string) => fireEvent.change(control, { target: { value } })
 const lastBody = () => vi.mocked(api.bvdi).mock.calls.at(-1)![0]
 
+it('renders conditional protocol context and damage tags in both screening and print', async () => {
+  const ref = { title: 'Concrete protocol', locator: 'FLD-DC-VIC-005', excerpt: 'Document the location.',
+    url: 'https://www.fhwa.dot.gov/publications/research/infrastructure/structures/ltbp/16007/049.cfm',
+    damage_types: ['crack'], reference_scope: 'General topic reference', scope_note: 'Concrete elements only' }
+  const item = { count: 1, score: 25, screening_level: 'Low', supported: ['crack'], additional_candidates: [] }
+  vi.mocked(api.compare).mockResolvedValue({ ...comparison, visual_screening: {
+    method: 'visual_category_count_v1', scope: 'Educational photo-screening index.',
+    A: { ...item, references: [ref] }, B: { ...item, references: [] },
+    priority: 'EQUAL', explanation: ['First photo.', 'Second photo.', 'Same count.'],
+  } })
+  open()
+  const panel = await screen.findByRole('region', { name: 'Photo screening' })
+  for (const container of [panel, document.querySelector<HTMLElement>('.bv-print')!]) {
+    const view = within(container)
+    for (const text of [ref.title, ref.locator + ' · Crack', ref.excerpt, ref.reference_scope, ref.scope_note,
+      'No applicable source retrieved.']) expect(view.getByText(text)).toBeTruthy()
+    expect(view.getByText(ref.url).getAttribute('href')).toBe(ref.url)
+  }
+})
+
+it('shows screening without starting a review and keeps the formal assessment accessible', async () => {
+  const item = { count: 1, score: 25, screening_level: 'Low', supported: ['crack'],
+    additional_candidates: ['corrosion'], references: [] }
+  vi.mocked(api.compare).mockResolvedValue({ ...comparison, visual_screening: {
+    method: 'visual_category_count_v1', scope: 'Educational photo-screening index.',
+    A: item, B: { ...item, supported: ['spalling'], additional_candidates: [] },
+    priority: 'EQUAL', explanation: ['First photo.', 'Second photo.', 'Same count.'],
+  } })
+  open()
+  const panel = within(await screen.findByRole('region', { name: 'Photo screening' }))
+  expect(panel.getByText('Equal screening scores')).toBeTruthy()
+  expect(panel.getAllByText('Low · 25/100')).toHaveLength(2)
+  expect(panel.getAllByRole('listitem')).toHaveLength(3)
+  expect(panel.getByText(/Unconfirmed.*Corrosion/)).toBeTruthy()
+  expect(panel.getAllByText('No applicable source retrieved.')).toHaveLength(2)
+  expect(screen.queryByText('Save reviewed assessment')).toBeNull()
+  expect(api.bvdi).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Open engineering assessment' }))
+  await screen.findByText('Save reviewed assessment')
+  await waitFor(() => expect(api.bvdi).toHaveBeenCalled())
+  expect(lastBody().save).toBe(false)
+  expect(lastBody().confirmed).toBe(false)
+})
+
+it('shows one three-line order and copies only screened fields into an unconfirmed draft', async () => {
+  const empty = { component: null, view: 'limited', range: null, unresolved: [], guidance: [], gap: 'a clearer view', rows: [] }
+  vi.mocked(api.bvdi).mockResolvedValue({ ...draft, preliminary: {
+    version: 'fixture', basis: 'screened_model', outcome: 'INSUFFICIENT', explanation: ['A photo.', 'B photo.', 'Check the view.'],
+    cards: [{ ...empty, rows: [{
+      damage: 'crack', screened: true, detector: 'yes', region: null, cue: 'Fixture', conflict: false,
+      note: null, location: 'upper left', extent: null, effect: null, features: [], attribute_evidence: null,
+    }] }, empty],
+  } })
+  open()
+  await screen.findByText('Check the view.')
+  expect(document.querySelectorAll('.priority-lines li')).toHaveLength(3)
+  expect(document.querySelectorAll('.priority-lines')).toHaveLength(1)
+  // The preliminary order replaces the old conclusion, but must retain its sources.
+  fireEvent.click(screen.getByText('Automated observations and engineering references'))
+  fireEvent.click(screen.getByText('Technical evidence and engineering references'))
+  expect(screen.getByText('Synthetic guideline')).toBeTruthy()
+  expect(screen.queryByText('Synthetic automated summary')).toBeNull()
+  expect(screen.getByText(/AI-generated draft/)).toBeTruthy()
+  expect(form('A').getByLabelText<HTMLInputElement>('Location in photo').value).toBe('upper left')
+  expect(lastBody().photos[0].findings[0].presence).toBe('unresolved')
+  expect(api.bvdi).toHaveBeenCalledTimes(1)
+  change(form('A').getByLabelText('Visibility'), 'adequate')
+  await waitFor(() => expect(lastBody().photos[0].findings[0].presence).toBe('present'))
+  expect(lastBody().photos[0].findings[0]).toMatchObject({ location: 'upper left', extent: null, effect: null, confirmed: false })
+  expect(lastBody().photos[1].findings[0].presence).toBe('unresolved')
+  expect(lastBody().confirmed).toBe(false)
+  expect(lastBody().save).toBe(false)
+})
+
+it('does not reapply a discarded draft or convert a conflicting cue into an answer', async () => {
+  const row = {
+    damage: 'crack' as const, screened: true, detector: 'yes', region: null, cue: 'Fixture', conflict: false,
+    note: null, location: 'unknown', extent: 'localized', effect: null, features: [], attribute_evidence: null,
+  }
+  const card = { component: null, view: 'clear', range: null, unresolved: [], guidance: [], gap: null, rows: [row] }
+  vi.mocked(api.bvdi).mockResolvedValue({ ...draft, preliminary: {
+    version: 'fixture', basis: 'screened_model', outcome: 'INSUFFICIENT', explanation: ['First.', 'Second.', 'Check.'],
+    cards: [card, { ...card, rows: [{ ...row, damage: 'spalling', conflict: true }] }],
+  } })
+  open()
+  await screen.findByText('Check.')
+  const a = form('A')
+  expect(a.getByLabelText<HTMLInputElement>('Location in photo').value).toBe('')
+  expect(a.getByLabelText<HTMLSelectElement>('Visible extent').value).toBe('1')
+  expect(form('B').getByText('Unresolved').getAttribute('aria-pressed')).toBe('true')
+  fireEvent.click(a.getByText('Unresolved'))
+  await waitFor(() => expect(api.bvdi).toHaveBeenCalledTimes(2))
+  await screen.findByText('Check.')
+  expect(a.getByText('Unresolved').getAttribute('aria-pressed')).toBe('true')
+  expect(lastBody().photos[0].findings[0]).toMatchObject({ presence: 'unresolved', extent: null, confirmed: false })
+})
+
+it('points to one outstanding check without choosing or confirming an observation', async () => {
+  open()
+  await screen.findByText('Insufficient evidence — Engineer review required')
+  const a = form('A')
+  change(a.getByLabelText('Visibility'), 'limited')
+  expect(a.getByText(/Get a clearer view/)).toBeTruthy()
+  expect(a.queryByText('Go to check')).toBeNull()
+  change(a.getByLabelText('Visibility'), 'adequate')
+  fireEvent.click(a.getByText('Go to check'))
+  expect(document.activeElement).toBe(a.getByText('Unresolved'))
+  fireEvent.click(a.getByText('Present'))
+  fireEvent.click(a.getByText('Go to check'))
+  expect(document.activeElement).toBe(a.getByLabelText('Location in photo'))
+  change(a.getByLabelText('Location in photo'), 'upper edge')
+  fireEvent.click(a.getByText('Go to check'))
+  expect(document.activeElement).toBe(a.getByLabelText('Visible extent'))
+  change(a.getByLabelText('Visible extent'), '2')
+  await waitFor(() => expect(lastBody().photos[0].findings[0].extent).toBe(2))
+  expect(a.queryByText('Go to check')).toBeNull()
+  expect(lastBody().photos[0].findings[0]).toMatchObject({ effect: null, confirmed: false })
+  expect(lastBody().confirmed).toBe(false)
+})
+
 it('starts with unique unresolved suggestions, independent visibility and no implied confirmation', async () => {
   vi.mocked(api.diagnostics).mockResolvedValueOnce({ ...first, suggested: ['crack', 'corrosion', 'crack'] })
   open()

@@ -28,7 +28,8 @@ async function run(browser) {
     await page.addStyleTag({content:'.bv-review::before, [aria-label="Comparative recommendation"]::before {display:block; content:"SYNTHETIC SOFTWARE TEST • NO ENGINEERING ASSESSMENT"; background:#ffe2b8;color:#582900;padding:8px;font-weight:bold}'})
   }
   await compare()
-  const result = page.getByRole('status',{name:'Comparative recommendation'})
+  await page.addStyleTag({content:'.bv-order::before {display:block; content:"SYNTHETIC SOFTWARE TEST"; background:#ffe2b8}'})
+  const result = page.locator('.bv-order')
   const records = []
   for (const [a,b,priority] of [[[3,2],[1,1],'A_FIRST'],[[1,1],[3,2],'B_FIRST'],[[2,1],[2,2],'EQUAL'],[[2,0],[0,2],'INSUFFICIENT']]) {
     for(const [i,pair] of [a,b].entries()){
@@ -47,17 +48,19 @@ async function run(browser) {
     await page.getByLabel('I confirm this assessment and its limitations.').check()
     const data = await (await pending).json()
     assert.equal(data.priority,priority)
+    // The fixture has no field protocols. BVDI math must not override this gate.
+    assert.equal(data.preliminary.outcome,'INSUFFICIENT')
     records.push([priority,data.photos.map(p=>p.grade),data.explanation])
-    await result.getByText(data.explanation[2],{exact:true}).waitFor()
-    assert.equal(await result.locator('.priority-lines p').count(),3)
+    await result.getByText(data.preliminary.explanation[2],{exact:true}).waitFor()
+    assert.equal(await result.locator('.priority-lines li').count(),3)
     await result.screenshot({path:path.join(cfg.out,'SYNTHETIC-'+priority+'.png')})
     await page.getByRole('button',{name:'Save reviewed assessment'}).click()
     await page.getByText('Reviewed assessment saved',{exact:true}).waitFor()
     await compare()
     await page.getByText('Reviewed assessment saved',{exact:true}).waitFor()
-    await result.getByText(data.explanation[2],{exact:true}).waitFor()
+    await result.getByText(data.preliminary.explanation[2],{exact:true}).waitFor()
   }
   fs.writeFileSync(path.join(cfg.out,'synthetic.json'),JSON.stringify(records,null,2))
-  console.log('Four synthetic UI decisions verified including save and reload.')
+  console.log('Four BVDI fixture outcomes, source abstention, save and reload verified.')
 }
 chromium.launch({executablePath:cfg.browser,headless:true}).then(async b=>{try{await run(b)}finally{await b.close()}}).catch(e=>{console.error(e.message.replaceAll(cfg.password,'[hidden]'));process.exitCode=1})

@@ -3,19 +3,23 @@
 from dataclasses import replace
 from time import sleep
 from .progress import stage as progress
+from . import evidence_adapter, photo_estimate
+from .paging import PagingGuard
 from types import SimpleNamespace
 
 from experiments.cloud.phase12a.model_io import prepared_image_with_dimensions
+from experiments.cloud.phase12a.conversion import question
 from experiments.phase14b.cpu_smoke import PINS, ROOT, START_BYTES, verified
 from experiments.phase14c.artifacts import ADAPTER_SHA256, hash_file
 from experiments.phase14d.evidence import (
-    APPEARANCE, EXTENT, TEXT, attr_attempt, encoded_image, enum, object_schema, strict_object,
+    APPEARANCE, EXTENT, LABELS, TEXT, attr_attempt, encoded_image, enum, object_schema, strict_object,
 )
 from experiments.phase14d.validate import ADAPTER_FILE, ADAPTER_GGUF_SHA256
 from experiments.phase14f.validate_v2 import EchoGuardJob, copied_prompt
 from src.bridge_inspection.pipeline import InspectionPipeline
 from src.bridge_inspection.vision.remote_contract import QWEN_SPEC
 from src.bridge_inspection.vision.inspection import ObservationAttempt
+from src.bridge_inspection.vision.decomposed import parse_answer
 from src.bridge_inspection.vision.severity_attributes import attribute_prompt
 from src.bridge_inspection.vision.target_assessment import _read_attributes, assess_target_severity
 
@@ -52,6 +56,9 @@ def screening_notes(row):
     notes = {}
     trace = row["checks"].get("physical_clarification", {})
     for label, item in row["evidence_fusion"].items():
+        if item["detector"] == "no" and item.get("state") == "Uncertain" and "disagree" in item["reason"]:
+            notes[label] = item["reason"] + " Verify this separately before grading."
+            continue
         if item["detector"] != "yes" or item["decision"] == "yes":
             continue
         full = item["full_image"]["status"].replace("_", " ")
@@ -71,7 +78,7 @@ class InspectionJob(EchoGuardJob):
     def wait_for_io(server):
         # Keep sampling through the original guard before adding more work.
         row = server.measurements["memory_samples"][-1]
-        while row["page_reads_per_sec"] >= 50 or row["page_writes_per_sec"] >= 20:
+        while row.get("dispatch_paused", row["page_reads_per_sec"] >= 50 or row["page_writes_per_sec"] >= 20):
             progress("Waiting for Windows memory activity to settle")
             sleep(1)
             row = server.sample("before_image_request")
@@ -85,10 +92,17 @@ class InspectionJob(EchoGuardJob):
             prompt = ("Examine this view. For each field describe the actual material, shape "
                       "and contact with the surrounding surface in your own words. "
                       "Select uncertain or outside_view and use null for absent detail.")
+        # Reuse only an identical image prefix in this upload's single slot.
+        # Never reuse a prefix across a crop, adapter change or cold probe.
+        if stage != "structured_evidence" and not options.get("adapter_on") and not options.get("probe"):
+            options["cache"] = photo == getattr(self, "_base_photo", None)
         reply = super().request(server, row, photo, stage, prompt, limit, **options)
+        self._base_photo = None if options.get("adapter_on") or stage == "structured_evidence" else photo
         if getattr(self, "diagnostics", None) is not None:
             self.diagnostics.setdefault("completed_calls", []).append({
                 "stage": stage, "seconds": reply["seconds"], "timings": reply.get("timings"),
+                "usage": reply.get("usage"), "adapter_on": options.get("adapter_on", False),
+                "cache_requested": options.get("cache", False),
             })
         return reply
 
@@ -96,13 +110,65 @@ class InspectionJob(EchoGuardJob):
         progress("Preparing guarded model worker")
         row = {"image": path.name, "requests": [], "checks": {}}
         with self.server("switchable") as server:
-            self.attest_switch(server, path)
-            attempts = self.detect(server, path, row)
-            return self.evidence(server, row, image, attempts)
+            # Share only the lossless transport encoding, never a model answer or a crop.
+            row["_full_frame"] = encoded_image(image)
+            try:
+                attempts = self.guarded_detection(server, row, row["_full_frame"])
+                vision = self.evidence(server, row, image, attempts)
+                # Last call, with both LoRAs off. Never feed its answer back into screening.
+                attempt = photo_estimate.ask(self, server, row)
+                return replace(vision, attempts=(*vision.attempts, attempt))
+            finally:
+                row.pop("_full_frame")
+
+    def guarded_detection(self, server, row, photo):
+        """Bracket one detector block with the original three cold probe calls.
+
+        The active probe is already the exact spalling question on this upload.
+        Hold every answer until the off/on/off signature check succeeds.
+        """
+        trace = self.data["switch_probe"] = {"image": row["image"], "requests": []}
+
+        def probe(active):
+            return self.request(server, trace, photo, "adapter_probe", question("spalling"), 12,
+                                adapter_on=active, probe=True)
+
+        before = probe(False)
+        active = probe(True)
+        replies = {"spalling": active}
+        for label in LABELS:
+            if label not in replies:
+                replies[label] = self.request(server, row, photo, f"detector_{label}",
+                                              question(label), 12, adapter_on=True,
+                                              cache=not self.options.cold_detector)
+        after = probe(False)
+        signatures = [(x["raw"], x.get("logprobs")) for x in (before, active, after)]
+        trace["verified_switch"] = signatures[0] == signatures[2] and signatures[0] != signatures[1]
+        if not trace["verified_switch"]:
+            raise ValueError("The runtime did not demonstrate a reversible change with the adapter switched on.")
+        row["requests"].append(active | {"stage": "detector_spalling", "adapter_on": True,
+                                         "reused_from": "active_probe"})
+        row["predictions"] = {}
+        attempts = []
+        for label in LABELS:
+            raw = replies[label]["raw"]
+            answer = parse_answer(label, question(label), raw)
+            row["predictions"][label] = answer.answer
+            attempts.append(ObservationAttempt(label, raw, answer.response_status,
+                                               None if answer.response_status == "parsed" else "Invalid detector answer."))
+        return attempts
 
     def evidence(self, server, row, image, attempts):
+        raw = None
+        if getattr(getattr(self, "options", None), "evidence_adapter", None):
+            raw = self.request(server, row, row["_full_frame"], "structured_evidence",
+                               evidence_adapter.PROMPT, 180)["raw"]
         vision = super().evidence(server, row, image, attempts)
         self.screening_notes = screening_notes(row)
+        self.conflicts = {}
+        if raw is not None:
+            vision, self.conflicts = evidence_adapter.reconcile(row, vision, raw)
+            self.screening_notes.update(self.conflicts)
         if getattr(self, "diagnostics", None) is not None:
             # Private QA only. Keep the actual prompts, responses and post-echo decisions.
             self.diagnostics["screening"] = {k: row[k] for k in (
@@ -124,7 +190,7 @@ class InspectionJob(EchoGuardJob):
             if finding["decision"] != "yes":
                 continue
             prompt = attribute_prompt(label, structured=True)
-            raw = self.request(server, row, encoded_image(image), f"attributes_{label}", prompt, 128,
+            raw = self.request(server, row, row["_full_frame"], f"attributes_{label}", prompt, 128,
                                schema=ATTRIBUTE_SCHEMA)["raw"]
             attempt = focused_attributes(label, raw, prompt)
             validated.append(replace(attempt, prompt_variant=f"raw_attributes_{label}", raw_response=raw))
@@ -166,11 +232,17 @@ class LocalCPU:
     inference_provenance = f"local_validation_q4_k_m_q8_0_switchable_epoch_2_gguf_sha256:{ADAPTER_GGUF_SHA256}"
 
     def __init__(self, timeout, load_mode="mmap"):
+        self.evidence_adapter = None
+        if evidence_adapter.FILE.exists():
+            self.evidence_adapter = (evidence_adapter.FILE, evidence_adapter.SHA256)
+            self.inference_provenance += f"+evidence_gguf_sha256:{evidence_adapter.SHA256}"
         self.timeout = timeout
         self.load_mode = load_mode
         self.diagnostics = None
 
     def warmup(self):
+        if self.evidence_adapter and hash_file(self.evidence_adapter[0]) != self.evidence_adapter[1]:
+            raise ValueError("Unexpected evidence adapter checksum.")
         for key in ("windows", "language", "vision"):
             verified(PINS[key])
         if hash_file(ADAPTER_FILE) != ADAPTER_GGUF_SHA256:
@@ -180,7 +252,7 @@ class LocalCPU:
 
     def inspect(self, path, retriever):
         options = SimpleNamespace(strategy="switchable", cold_detector=False, compact_cpu=True,
-                                  load_mode=self.load_mode,
+                                  load_mode=self.load_mode, evidence_adapter=self.evidence_adapter, paging_guard=PagingGuard(),
                                   job_timeout=self.timeout, request_timeout=min(45, self.timeout))
         job = InspectionJob(path.parent, options)
         job.diagnostics = self.diagnostics
@@ -198,8 +270,16 @@ class LocalCPU:
         finally:
             if self.diagnostics is not None:
                 self.diagnostics["workers"] = job.data["workers"]
+                worker = job.data["workers"].get("switchable")
+                if worker:
+                    self.diagnostics.setdefault("worker_runs", []).append({
+                        "startup_seconds": worker.get("startup_seconds"),
+                        "samples": worker["memory_samples"],
+                    })
         if report.target_review and getattr(job, "screening_notes", None):
-            report = replace(report, target_review=replace(report.target_review, screening_notes=job.screening_notes))
+            pending = tuple(dict.fromkeys((*report.target_review.unresolved_damage_types, *getattr(job, "conflicts", {}))))
+            report = replace(report, target_review=replace(report.target_review, screening_notes=job.screening_notes,
+                                                           unresolved_damage_types=pending))
         severity = report.visual_severity
         if "identity:" in (report.vision.observation.uncertainty_reason or "") and severity.level != "Uncertain":
             severity = replace(severity, level="Uncertain", rules_fired=("unresolved_identity",),

@@ -6,8 +6,12 @@ import type { ComparisonFinding, InspectionComparison } from '../../types/api'
 import { damageClasses, type BvdiInputs, type BvdiResult, type Diagnostics, type Pair, type Photo, type SavedBvdi } from '../../types/bvdi'
 import { displayDate, labelText, shortId } from '../../utils/display'
 import { VisualReview } from '../VisualReview'
-import { ErrorNotice, LoadingBlock, SeverityBadge } from '../ui'
+import DataView from '../DataView'
+import { ErrorNotice, SeverityBadge } from '../ui'
+import { ComparisonPrint } from './ComparisonPrint'
 import { DiagnosticViewer } from './DiagnosticViewer'
+import { Screening } from './Screening'
+import { EvidenceLinks, EvidenceOrder, PhotoEstimate, prepareDraft } from './EvidenceOrder'
 import { description, intervalText, newFinding, Observations } from './Observations'
 import './bvdi.css'
 
@@ -51,15 +55,30 @@ async function loadReview(reports: Pair<ComparisonFinding>, signal: AbortSignal)
   return { diagnostics, saved }
 }
 
-type Props = { comparison: InspectionComparison; children: ReactNode }
+type Props = { comparison: InspectionComparison; children: ReactNode; technical?: ReactNode }
 
-export function BvdiReview({ comparison, children }: Props) {
+export function BvdiReview({ comparison, children, technical }: Props) {
+  const [formal, setFormal] = useState(false)
   const load = useCallback((signal: AbortSignal) => loadReview(comparison.inspections, signal), [comparison])
   const review = useResource(load)
-  if (review.loading) return <><LoadingBlock label="Loading candidate regions and saved review" />{children}</>
-  if (review.error) return <><ErrorNotice message={`BVDI review unavailable. ${review.error}`} retry={review.retry} />{children}</>
-  if (!review.data) return <>{children}<VisualReview comparison={comparison} /></>
-  return <Workspace comparison={comparison} {...review.data}>{children}</Workspace>
+  if (comparison.visual_screening && !formal) {
+    if (review.loading && !review.data) return <p role="status">Loading photo screening…</p>
+    return <>
+      <Screening value={comparison.visual_screening} reports={comparison.inspections}
+        diagnostics={review.data?.diagnostics ?? [withoutMasks(comparison.inspections[0]), withoutMasks(comparison.inspections[1])]} />
+      <button type="button" className="btn btn-secondary" onClick={() => setFormal(true)}>Open engineering assessment</button>
+    </>
+  }
+  return <>
+    {formal && <button type="button" className="btn btn-secondary" onClick={() => setFormal(false)}>Back to photo screening</button>}
+    {comparison.screening_error && <p role="alert">{comparison.screening_error}</p>}
+    <DataView label="Loading candidate regions and saved review"
+      state={{ ...review, error: review.error && 'BVDI review unavailable. ' + review.error }}
+      empty={!review.data} placeholder={<>{children}<VisualReview comparison={comparison} /></>}>
+      {review.data && <Workspace comparison={comparison} technical={technical} {...review.data}>{children}</Workspace>}
+    </DataView>
+    {(review.loading || review.error) && children}
+  </>
 }
 
 function initialize(reports: Pair<ComparisonFinding>, diagnostics: Pair<Diagnostics>, saved: SavedBvdi | null) {
@@ -84,7 +103,21 @@ function initialize(reports: Pair<ComparisonFinding>, diagnostics: Pair<Diagnost
   return { inputs, restored }
 }
 
-function Workspace({ comparison, diagnostics, saved, children }: Props & {
+function downloadComparison(result: BvdiResult, reports: Pair<ComparisonFinding>, diagnostics: Pair<Diagnostics>) {
+  const data = {
+    schema: 'bridgeinspect-comparison-v1', provisional: true, requires_engineer_approval: true,
+    assessment: result, inspections: reports,
+    candidates: diagnostics.map(info => info.diagnostic?.classes ?? null),
+  }
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = 'BridgeInspect_comparison.json'
+  link.click()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+function Workspace({ comparison, diagnostics, saved, children, technical }: Props & {
   diagnostics: Pair<Diagnostics>; saved: SavedBvdi | null
 }) {
   const reports = comparison.inspections
@@ -92,8 +125,11 @@ function Workspace({ comparison, diagnostics, saved, children }: Props & {
   const [inputs, setInputs] = useState(initial.inputs)
   const [stored, setStored] = useState<BvdiResult | null>(initial.restored)
   const [saving, setSaving] = useState(false)
+  const [draft, setDraft] = useState<Pair<Photo>>()
   const [saveError, setSaveError] = useState('')
-  const { photos, comparable, confirmed } = inputs
+  const { comparable, confirmed } = inputs
+  // Preserve the original comparison request until the engineer actually edits a photo.
+  const photos = draft && inputs.photos === initial.inputs.photos ? draft : inputs.photos
   const reviewed = photos.every(photo => photo.findings.every(item => item.confirmed))
 
   // Key the response to the exact inputs. A changed observation hides the old result
@@ -105,10 +141,18 @@ function Workspace({ comparison, diagnostics, saved, children }: Props & {
       signal.addEventListener('abort', () => { window.clearTimeout(timer); resolve() }, { once: true })
     })
     signal.throwIfAborted()
-    return api.bvdi(inputs, signal)
-  }, [inputs, stored])
+    const response = await api.bvdi(inputs, signal)
+    signal.throwIfAborted()
+    if (response.preliminary && !saved && inputs === initial.inputs) {
+      const [a, b] = response.preliminary.cards
+      const prepared: Pair<Photo> = [prepareDraft(inputs.photos[0], a), prepareDraft(inputs.photos[1], b)]
+      if (prepared.some(p => p.findings.some(f => f.presence === 'present'))) setDraft(prepared)
+    }
+    return response
+  }, [inputs, stored, initial, saved])
   const preview = useResource(calculate)
   const result = stored ?? preview.data
+  const order = result?.preliminary
 
   function edit(change: Partial<BvdiInputs>) {
     setStored(null)
@@ -136,6 +180,25 @@ function Workspace({ comparison, diagnostics, saved, children }: Props & {
         <p>Bridge Visual Damage Index · Provisional research rubric for visual inspection</p></div>
       <strong className="bv-status">{status}</strong>
     </header>
+    {result && <div className="inline-actions bv-actions">
+      <button className="btn btn-primary" onClick={() => window.print()}>Print / Save PDF</button>
+      <button className="btn btn-secondary" onClick={() => downloadComparison(result, reports, diagnostics)}>Download comparison JSON</button>
+    </div>}
+    {order && result && <>
+      <PhotoEstimate value={order} />
+      <EvidenceOrder value={order} />
+      {order.field_check && <div className="bv-row">
+        <strong>Bridge {order.field_check.side} &middot; {order.field_check.question}</strong>
+        <button type="button" className="btn btn-secondary" onClick={() => {
+          const group = document.querySelector<HTMLElement>(
+            `[data-finding="${order.field_check?.side}_exposed_reinforcement"]`)
+          const section = group?.closest('details')
+          if (section) section.open = true
+          group?.querySelector<HTMLElement>('[data-check="presence"]')?.focus()
+        }}>Verify or correct observations</button>
+      </div>}
+      <ComparisonPrint order={order} result={result} inputs={inputs} diagnostics={diagnostics} />
+    </>}
     {saved && !initial.restored && <p className="bv-note">New suggestions need review. Prior confirmations have been cleared for the affected photo.</p>}
     <div className="comparison-grid">
       {reports.map((report, i) => {
@@ -147,24 +210,28 @@ function Workspace({ comparison, diagnostics, saved, children }: Props & {
           </header>
           <DiagnosticViewer id={report.inspection_id} side={sides[i]} info={info} />
           <div className="bv-auto">
-            <div className="bv-row"><strong>Automated observations</strong><SeverityBadge level={report.level} /></div>
-            <p>AI suggestions · {Array.from(new Set([...info.suggested, ...info.supported])).map(labelText).join(', ') || 'None recorded'}</p>
+            <strong>Automated observations</strong>
+            <p>Screened findings · {info.supported.map(labelText).join(', ') || 'None recorded'}</p>
+            {info.suggested.some(k => !info.supported.includes(k)) && <p>Unresolved · {info.suggested.filter(k => !info.supported.includes(k)).map(labelText).join(', ')}</p>}
             {(info.component || info.location) && <p>Model location · {[info.component, info.location].filter(Boolean).join(' · ')}</p>}
           </div>
+          {order && <EvidenceLinks card={order.cards[i]} />}
           <div className="bv-row"><strong>Provisional severity</strong>
             {assessment ? <SeverityBadge level={assessment.grade} /> : 'Pending'}</div>
-          <p>Severity interval · {intervalText(assessment?.interval)}</p>
+          {assessment?.interval && <p>Severity interval · {intervalText(assessment.interval)}</p>}
           <p>{!photos[i].findings.length ? 'No findings entered' :
             photos[i].findings.every(item => item.confirmed) ? 'Observations reviewed' : 'Review pending'}
-            {assessment && (assessment.missing.length ? ' · Missing ' + assessment.missing.join(', ') : ' · Evidence complete')}</p>
+            {assessment && (!order || confirmed) && (assessment.missing.length ? ' · Missing ' + assessment.missing.join(', ') : ' · Evidence complete')}</p>
         </article>
       })}
     </div>
     <details className="panel content-panel bv-automated">
       <summary>Automated observations and engineering references</summary>
-      <div className="page-stack">{children}</div>
+      <div className="page-stack">{order || preview.loading ? technical : children}</div>
     </details>
     <div><h2>Guided engineering confirmation</h2>
+      {draft && !confirmed && <p className="bv-note">AI-generated draft. Screened findings were filled in for review.
+        No observations are confirmed automatically. Choose Unresolved if you cannot determine presence.</p>}
       <p>Check each photo independently. Localized means one area, distributed means separate areas and widespread means much of the visible surface. Leave unclear details unknown.</p></div>
     <fieldset className="comparison-grid" disabled={saving}>
       {photos.map((photo, i) => <Observations key={photo.inspection_id} photo={photo} side={sides[i]} report={reports[i]}
@@ -190,8 +257,9 @@ function Workspace({ comparison, diagnostics, saved, children }: Props & {
               <span>Interval · {intervalText(photo.interval)}</span>
             </div>)}
           </div>
-          <h3>{recommendations[eligible ? result.priority : 'INSUFFICIENT']}</h3>
-          {(eligible || result.priority === 'INSUFFICIENT') && <div className="priority-lines">
+          {order ? <a className="text-link" href="#inspection-order">View preliminary inspection order</a> :
+            <h3>{recommendations[eligible ? result.priority : 'INSUFFICIENT']}</h3>}
+          {!order && (eligible || result.priority === 'INSUFFICIENT') && <div className="priority-lines">
             {result.explanation.map((line, i) => <p key={i}>{line}</p>)}
           </div>}
           {stored && <p><strong>Reviewed assessment saved</strong> · {displayDate(stored.reviewed_at)}</p>}
@@ -202,6 +270,8 @@ function Workspace({ comparison, diagnostics, saved, children }: Props & {
         <summary>Technical evidence and BVDI rules</summary>
         <p>Completion-Interval Severity Assessment · {result.version}</p>
         <p>{result.rules.join(' · ')}</p>
+        {order && <p>Relative comparison · {order.version}. The lower end of one range must exceed the upper end of the other.
+          Equal priority requires matching complete reviewed grades. Field protocols guide evidence collection and do not prescribe the order.</p>}
         <div className="comparison-grid">{photos.map((photo, i) => <div key={photo.inspection_id}>
           <strong>Bridge {sides[i]} · {labelText(photo.visibility)} visibility</strong>
           {photo.findings.map(item => {
@@ -220,7 +290,7 @@ function Workspace({ comparison, diagnostics, saved, children }: Props & {
           onClick={() => void save()}>{saving ? 'Saving…' : 'Save reviewed assessment'}</button>
         <Link className="btn btn-secondary" to="/inspections">Open inspection history</Link>
         <Link className="btn btn-secondary" to="/inspections/new">Start new inspection</Link>
-        <button className="btn btn-secondary" disabled={!result} onClick={() => window.print()}>Print report</button>
+
       </div>
       <p>Saving keeps the automated reports unchanged. To reopen a saved review, compare the same inspections in the same order.</p>
     </section>

@@ -77,3 +77,23 @@ it('checks file signature and configured dimensions with synthetic inputs', asyn
   await expect(inspectFile(allowed, { ...defaultUploadLimits, max_edge: 16 }, async () => [32, 32])).rejects.toThrow('dimension limits')
   await expect(inspectFile(new File(['invalid'], 'synthetic.png'), defaultUploadLimits)).rejects.toThrow('does not match')
 })
+
+it('retries one transient GET and returns its recovered payload', async () => {
+  const fetcher = vi.fn().mockRejectedValueOnce(new TypeError('offline'))
+    .mockResolvedValueOnce(Response.json({ status: 'ok' }))
+  vi.stubGlobal('fetch', fetcher)
+  expect(await api.health()).toEqual({ status: 'ok' })
+  expect(fetcher).toHaveBeenCalledTimes(2)
+})
+
+it('bounds GET retries and never resends mutations or rejected credentials', async () => {
+  const fetcher = vi.fn().mockImplementation(async () => new Response(null, { status: 503 }))
+  vi.stubGlobal('fetch', fetcher)
+  await expect(api.health()).rejects.toMatchObject({ status: 503 })
+  expect(fetcher).toHaveBeenCalledTimes(2)
+  await expect(api.logout()).rejects.toMatchObject({ status: 503 })
+  expect(fetcher).toHaveBeenCalledTimes(3)
+  fetcher.mockResolvedValueOnce(new Response(null, { status: 401 }))
+  await expect(api.me()).rejects.toMatchObject({ status: 401 })
+  expect(fetcher).toHaveBeenCalledTimes(4)
+})

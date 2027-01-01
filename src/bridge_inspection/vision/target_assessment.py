@@ -265,8 +265,16 @@ def enrich_target_vision(vision: VisionResult, review: TargetReview) -> tuple[Vi
             if conflicting_extent or conflicting_location:
                 severity = replace(severity, level="Uncertain", rules_fired=("conflicting_attribute_evidence",),
                                    justification="The focused answers disagree with earlier visible evidence.")
-            extent = attributes.extent.capitalize() if review.view_quality == "clear" and not conflicting_extent else "Uncertain"
-            location = (attributes.location or location) if not conflicting_location else None
+            # A clipped reply can retain a diagnostic cue, but cannot fill a
+            # review field. Preserve independent survey evidence unless disputed.
+            if conflicting_extent:
+                extent = "Uncertain"
+            elif review.view_quality == "clear" and not attributes.incomplete_description:
+                extent = attributes.extent.capitalize()
+            if conflicting_location:
+                location = None
+            elif not attributes.incomplete_description:
+                location = attributes.location or location
         else:
             severity = assess_severity(finding_observation)
         if attributes is None and review.view_quality == "clear" and mixed_cues and _observed_cues(cue):

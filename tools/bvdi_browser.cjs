@@ -104,7 +104,8 @@ async function watch(context) {
       allowed = allowUploads && ++uploads <= 2 && !!request.headers()['x-csrf-token']
     }
     if (method === 'POST' && endpoint === '/api/bvdi') {
-      try { allowed = !!request.headers()['x-csrf-token'] && unconfirmed(request.postDataJSON()) }
+      try { allowed = !!request.headers()['x-csrf-token'] &&
+        unconfirmed(request.postDataJSON()) }
       catch { allowed = false }
     }
     if (url.origin !== origin || !allowed) {
@@ -281,6 +282,32 @@ const viewer = index => page.locator('.bv-viewer').nth(index)
 async function automated(order, ids, offset) {
   const event = await until(() => find('GET', '/api/inspections/compare', offset), 'Compare saved reports')
   const data = results.automated[order] = await read(event)
+  if (results.reports.every(r => r.target_review?.predictions)) {
+    const screen = data.visual_screening
+    check(order + ' photo screening present', screen && threeLines(screen.explanation))
+    const panel = page.getByRole('region', { name: 'Photo screening', exact: true })
+    await panel.waitFor()
+    if (order === 'AB' && !config.replay) timings.click_to_screening_ms = ms(analysisStart)
+    check(order + ' default screening', same(await panel.locator('ol li').allTextContents(), screen.explanation) &&
+      await page.locator('.bv-observations').count() === 0 && await panel.locator('.bv-viewer').count() === 2)
+    for (const [i, key] of ['A','B'].entries()) {
+      const item = screen[key]
+      const photo = panel.getByRole('article').nth(i)
+      check(order + key + ' screening score', (await photo.innerText()).includes(item.screening_level + ' · ' + item.score + '/100'))
+      check(order + key + ' FHWA links', same(await photo.locator('a').evaluateAll(links => links.map(a => a.href)),
+        item.references.map(ref => ref.url)))
+    }
+    if (order === 'BA') {
+      const prior = results.automated.AB.visual_screening
+      check('screening swap', same(prior.A, screen.B) && same(prior.B, screen.A) &&
+        screen.priority === ({ A_FIRST: 'B_FIRST', B_FIRST: 'A_FIRST', EQUAL: 'EQUAL' })[prior.priority])
+    } else {
+      await panel.locator('img').evaluateAll(images => Promise.all(images.map(img => img.decode())))
+      await panel.screenshot({path: path.join(out,'Screening.png'), animations:'disabled'})
+      await page.pdf({path: path.join(out,'Screening.pdf'), format:'A4', printBackground:true})
+    }
+    await button('Open engineering assessment').click()
+  }
   check(order + ' automated order', orderMatches(event, ids) && data.basis === 'model' &&
     data.human_inspector_review_required && same(data.inspections.map(row => row.inspection_id), ids) &&
     threeLines(data.explanation))
@@ -295,9 +322,8 @@ async function automated(order, ids, offset) {
 async function references(data) {
   const outer = page.locator('.bv-automated > summary')
   if (await outer.count()) await outer.click()
-  const automated = page.locator('[aria-label="Inspection comparison"]')
-  await automated.waitFor()
-  check('automated summary and explanation', same(await automated.locator('.priority-lines p').allTextContents(), data.explanation))
+  check('single three-line conclusion', await page.locator('.priority-lines').count() === 1 &&
+    await page.locator('.bv-order li').count() === 3)
   const summary = page.locator('summary').filter({ hasText: /Technical evidence and engineering references/i })
   await summary.waitFor()
   if (!await summary.evaluate(el => el.parentElement.open)) await summary.click()
@@ -310,7 +336,8 @@ async function references(data) {
     }
   }
   await shot('13-engineering-references')
-  check('retrieved RAG citations', data.inspections.some(f => f.citations.length > 0))
+  check('retrieved citations or explicit absence', data.inspections.every(f =>
+    f.citations.length > 0 || f.reference_status !== 'retrieved'))
 }
 
 async function provisional(order, ids, offset) {
@@ -340,10 +367,33 @@ async function provisional(order, ids, offset) {
     result.photos.length === 2 && result.photos.every(p => p.grade === 'Uncertain' && p.missing.length) &&
     threeLines(result.explanation) && result.version && result.rules.length)
   const panel = page.locator('.bv-results')
-  await panel.getByRole('heading', { name: /Insufficient evidence/i }).waitFor()
-  check(order + ' preview UI', same(await panel.locator('.priority-lines p').allTextContents(), result.explanation) &&
+  const orderPanel = page.locator('.bv-order')
+  const preliminary = result.preliminary
+  if (results.reports.some(r => r.vision.attempts.some(a => a.prompt_variant === 'photo_impression_v1'))) {
+    const estimate = preliminary.photo_check
+    const photoPanel = page.getByRole('region', { name: 'AI photo estimate' })
+    await photoPanel.waitFor()
+    check(order + ' separate photo estimate', threeLines(estimate.explanation) &&
+      same(await photoPanel.locator('li').allTextContents(), estimate.explanation))
+    if (order === 'BA') {
+      const prior = results.provisional.AB.result.preliminary.photo_check
+      check('consistent reversed photo estimate', same([...estimate.photos].reverse(), prior.photos) &&
+        estimate.outcome === ({ A_FIRST: 'B_FIRST', B_FIRST: 'A_FIRST' }[prior.outcome] ?? prior.outcome))
+    }
+  }
+  const heading = preliminary.field_check ? 'Bridge ' + preliminary.field_check.side + ' first for a steel check' : 'Insufficient evidence'
+  await orderPanel.getByRole('heading', { name: heading, exact: true }).waitFor()
+  if (order === 'BA') {
+    const prior = results.provisional.AB.result.preliminary.field_check
+    check('same physical field check on reversal', prior
+      ? preliminary.field_check?.side === (prior.side === 'A' ? 'B' : 'A')
+      : !preliminary.field_check)
+  }
+  check(order + ' preview UI', preliminary.outcome === 'INSUFFICIENT' &&
+    same(await orderPanel.locator('li').allTextContents(), preliminary.explanation) &&
+    preliminary.explanation.every(line => /^[^.!?]+\.$/.test(line)) &&
     await panel.locator('input:checked').count() === 0 && await button('Save reviewed assessment').isDisabled())
-  if (order === 'AB') timings.click_to_bvdi_visible_ms = ms(analysisStart)
+  if (order === 'AB' && !config.replay) timings.click_to_bvdi_visible_ms = ms(analysisStart)
   check(order + ' provisional label and replacement', /provisional/i.test(await page.locator('main').innerText()) &&
     await page.locator('.assisted-review').count() === 0)
   for (const [i, info] of infos.entries()) {
@@ -352,14 +402,18 @@ async function provisional(order, ids, offset) {
     const missing = damages.filter(name => !expected.includes(name))
     const options = await fields.getByLabel(/Add missed finding/).locator('option').evaluateAll(rows =>
       rows.map(opt => opt.value).filter(Boolean))
-    check(order + ' unresolved findings ' + i,
+    const prepared = preliminary.cards[i].rows.filter(r => r.screened && !r.conflict).map(r => r.damage)
+    check(order + ' unconfirmed findings ' + i,
       same(inputs.photos[i].findings.map(f => f.damage).sort(), expected) &&
       await fields.locator('.bv-row select').inputValue() === 'unknown' &&
       await fields.locator('.bv-finding button[aria-pressed=true]').count() === expected.length &&
-      await fields.getByRole('button', { name: 'Unresolved', pressed: true }).count() === expected.length &&
-      await fields.locator('input:checked').count() === 0 && same(options.sort(), missing.sort()))
+      await fields.locator('.bv-finding button[aria-pressed=true]').filter({ hasText: /^Unresolved$/ }).count() === expected.length - prepared.length &&
+      await fields.locator('.bv-finding button[aria-pressed=true]').filter({ hasText: /^Present$/ }).count() === prepared.length &&
+      await fields.locator('input:checked').count() === 0 && (!missing.length || same(options.sort(), missing.sort())))
   }
   if (order === 'BA') {
+    check('reversed evidence mappings', same(preliminary.cards.slice().reverse(),
+      results.provisional.AB.result.preliminary.cards))
     const values = row => [row.grade, row.interval, row.missing.slice().sort()]
     check('reverse provisional results', same(result.photos.map(values).reverse(),
       results.provisional.AB.result.photos.map(values)))
@@ -409,9 +463,13 @@ async function overlay(id, data, index) {
   const underlay = scope.locator('.bv-image > img')
   await underlay.evaluate(img => img.decode())
   check('authenticated underlay ' + index, await underlay.getAttribute('src') === inspection(id) + '/preview')
-  check('SegFormer available ' + index, data && damages.some(name => data.classes[name]?.pixels))
+  check('SegFormer available ' + index, data && damages.every(name => data.classes[name]))
   await checkMasks(data, index)
   const layers = Object.entries(data.classes).filter(([, layer]) => layer.pixels > 0)
+  if (!layers.length) {
+    await scope.getByText(/No candidate layers available/).waitFor()
+    return
+  }
   const active = layers.filter(([, layer]) => layer.supported).map(([, layer]) => layer.mask).sort()
   const masks = scope.locator('.bv-masks img')
   const visible = () => masks.evaluateAll(async imgs => {
@@ -464,6 +522,79 @@ async function inspectForward(ids) {
     infos = await provisional('AB', ids, 0)
   })
   await shot('08-comparison')
+  await page.locator('.bv-order').scrollIntoViewIfNeeded()
+  await page.locator('.bv-order').evaluate(el => el.scrollIntoView({block:'start',behavior:'instant'}))
+  await page.screenshot({path: path.join(out,'08-review.png'), animations:'disabled'})
+  results.screenshots.push('08-review.png')
+  // Export the same comparison that the portal prints, without editing any observation.
+  await attempt('Printable assessment', async () => {
+    const download = page.waitForEvent('download')
+    await button('Download comparison JSON').click()
+    const file = await download
+    const exported = JSON.parse(fs.readFileSync(await file.path(), 'utf8'))
+    check('pair JSON matches both inspections', exported.requires_engineer_approval &&
+      same(exported.inspections.map(r => r.inspection_id), ids) &&
+      same(exported.assessment.preliminary, results.provisional.AB.result.preliminary))
+    await file.saveAs(path.join(out, 'BridgeInspect_comparison.json'))
+    const pdf = await page.pdf({ path: path.join(out,'BridgeInspect_Report.pdf'), format: 'A4',
+      printBackground: true, displayHeaderFooter: true, headerTemplate: '<span></span>',
+      footerTemplate: '<div style="width:100%;text-align:center;font-size:9px">BridgeInspect AI &nbsp; / &nbsp; Provisional &nbsp; / &nbsp; Engineer review required &nbsp; / &nbsp; <span class="pageNumber"></span></div>' })
+    check('PDF generated', pdf.length > 10000 && pdf.subarray(0,4).toString() === '%PDF')
+  })
+  await attempt('Responsive preliminary comparison', async () => {
+    const lines = page.locator('.bv-order li')
+    const expected = results.provisional.AB.result.preliminary.explanation
+    // Keep axe out of worker memory measurements. Audit the restored real view.
+    if (config.replay) {
+      const axe = require.resolve('axe-core/axe.min.js', { paths: [path.resolve('frontend')] })
+      await page.evaluate(fs.readFileSync(axe, 'utf8'))
+      results.accessibility = {}
+    }
+    try {
+      for (const width of [390, 768, 1280]) {
+        await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
+        await page.evaluate(() => document.fonts.ready.then(() => undefined))
+        await shot('08-comparison-' + width)
+        check('comparison fits ' + width, await page.evaluate(() =>
+          document.documentElement.scrollWidth <= innerWidth))
+        check('same three sentences ' + width, expected.length === 3 &&
+          same(await lines.allTextContents(), expected))
+        if (config.replay) {
+          results.accessibility[width] = await page.evaluate(async () =>
+            (await window.axe.run()).violations.map(({ id, nodes }) => ({
+              id, targets: nodes.map(node => node.target),
+            })))
+        }
+      }
+      if (config.replay) check('no axe violations on comparison',
+        Object.values(results.accessibility).every(issues => issues.length === 0))
+    } finally {
+      await page.setViewportSize(desktop)
+    }
+  })
+  if (infos) await attempt('Evidence to source mapping and draft', async () => {
+    for (const [i, card] of results.provisional.AB.result.preliminary.cards.entries()) {
+      const links = page.locator('.bv-links').nth(i)
+      await links.locator('summary').click()
+      check('linked sources ' + i, same(await links.locator('a').evaluateAll(as => as.map(a => a.href)),
+        card.guidance.map(r => r.url)) && card.guidance.every(r => card.rows.some(row =>
+          row.screened && row.damage === r.damage && row.cue)))
+    }
+    await shot('08-evidence')
+    const task = results.provisional.AB.result.preliminary.field_check
+    if (task) {
+      await button('Verify or correct observations').click()
+      check('field check focuses the correct bar observation', await page.evaluate(side =>
+        document.activeElement.closest('[data-finding]')?.dataset.finding === side + '_exposed_reinforcement' &&
+        document.activeElement.dataset.check === 'presence', task.side))
+    }
+    const count = results.provisional.AB.result.preliminary.cards.flatMap(c => c.rows).filter(r => r.screened && !r.conflict).length
+    if (count) {
+      check('draft has no confirmations', await page.locator('.bv-review input:checked:not(.bv-legend input)').count() === 0 &&
+        await page.locator('.bv-finding button[aria-pressed=true]').filter({ hasText: /^Present$/ }).count() === count)
+      await page.locator('.bv-order').waitFor()
+    }
+  })
   if (await viewer(0).count()) {
     if (!infos) infos = await Promise.all(ids.map(id => read(find('GET', inspection(id) + '/diagnostics'))))
     for (const [i, id] of ids.entries()) {
@@ -498,12 +629,18 @@ async function history(ids) {
     await page.getByAltText('Saved bridge inspection photograph').evaluate(img => img.decode())
     const saved = await (await get(inspection(id))).json()
     check('unaltered saved report ' + i, same(results.reports[i], saved.report))
+    const downloading = page.waitForEvent('download')
+    await button('Download JSON report').click()
+    const download = await downloading
+    const exported = JSON.parse(fs.readFileSync(await download.path(), 'utf8'))
+    delete exported.engineer_review
+    check('authenticated JSON download ' + i, same(saved.report, exported))
     await shot('15-report-' + 'AB'[i])
     await navigate('Inspection history')
   }
 }
 
-async function reverse(ids) {
+async function selectPair(ids) {
   await navigate('Compare inspections')
   await heading('Compare inspections')
   for (const [i, id] of ids.entries()) {
@@ -511,6 +648,10 @@ async function reverse(ids) {
   }
   const offset = events.length
   await button('Compare').click()
+  return offset
+}
+async function reverse(ids) {
+  const offset = await selectPair(ids)
   await attempt('Reverse saved automated reports', () => automated('BA', ids, offset))
   await attempt('Reverse saved BVDI preview', () => provisional('BA', ids, offset))
   await shot('16-reverse-saved-reports')
@@ -522,7 +663,7 @@ async function finish(ids) {
       const response = await get('/api/bvdi?' + new URLSearchParams({ first_id, second_id }))
       check('empty saved review ' + first_id, response.status() === 200 && await response.json() === null)
     }
-    check('two uploads only', uploads === 2 && (await (await get('/api/inspections')).json()).total === 2)
+    check('expected upload count', uploads === (config.replay ? 0 : 2) && (await (await get('/api/inspections')).json()).total === 2)
   })
   await attempt('Logout and private access denial', async () => {
     await logout()
@@ -555,10 +696,20 @@ async function main() {
     page = await context.newPage()
     page.setDefaultTimeout(15000)
     await watch(context)
-    await authenticate()
-    await analyzePair(await prepare())
+    if (config.replay) {
+      results.scope = 'Saved genuine Qwen reports, fresh mask checks. No new uploads or Qwen inference.'
+      results.reports = config.saved
+      await page.goto('/login')
+      await login(config.engineer, 'Inspection dashboard')
+      await selectPair(results.reports.map(report => report.inspection_id))
+    } else {
+      await authenticate()
+      await analyzePair(await prepare())
+    }
     const ids = results.reports.map(report => report.inspection_id)
     await attempt('Forward inspection workspace', () => inspectForward(ids))
+    await logout()
+    await login(config.engineer, 'Inspection dashboard')
     await attempt('History and both saved reports', () => history(ids))
     await attempt('Reverse comparison', () => reverse(ids.slice().reverse()))
     await finish(ids)

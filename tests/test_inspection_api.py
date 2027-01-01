@@ -145,6 +145,19 @@ class InspectionApiTests(unittest.TestCase):
             ])
             self.assertEqual(duplicate.status_code, 422)
 
+    def test_pixel_cap_and_bomb_checks_reject_before_saving(self):
+        with self.client() as client:
+            data = synthetic_png(150, 140)  # Under each edge limit but above 20,000 pixels.
+            self.assertEqual(self.post(client, data).status_code, 413)
+            small = synthetic_png()
+            for threshold in (2500, 1000):  # Trigger Pillow warning and error on small fixtures.
+                with self.subTest(threshold=threshold), patch.object(Image, "MAX_IMAGE_PIXELS", threshold):
+                    rejected = self.post(client, small)
+                    self.assertEqual(rejected.status_code, 413)
+                    self.assertEqual(rejected.json()["error"]["code"], "image_dimensions_exceeded")
+            self.assertEqual(client.get("/api/inspections").json()["total"], 0)
+            self.assertEqual(self.post(client, synthetic_png(160, 125)).status_code, 201)
+
     def test_engineer_review_is_separate_from_original_downloads(self):
         with self.client() as client:
             identifier = self.post(client).json()["report"]["inspection_id"]

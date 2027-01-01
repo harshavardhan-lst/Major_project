@@ -4,6 +4,8 @@ from uuid import UUID
 from fastapi import APIRouter, Request
 
 from src.bridge_inspection.bvdi import LABELS, Review, compare
+from src.bridge_inspection.priority import preliminary
+from .schemas import Report
 from . import bvdi_store
 from .auth_routes import Engineer
 from .database import inspection_from
@@ -65,6 +67,23 @@ def review(inputs: Review, request: Request, user: Engineer):
     reports = pair(request, user, *(p.inspection_id for p in inputs.photos))
     evidence = [observations(report) for report in reports]
     result = compare(inputs, [set(e["suggested"] + e["supported"]) for e in evidence])
+    service = request.app.state.service
+    snapshots = [Report.model_validate(r) for r in reports]
+    references = [service.retrieve(r.vision.observation, r.visual_severity) for r in snapshots]
+    masks = [bvdi_store.diagnostic(service.store, p.inspection_id, user.id) for p in inputs.photos]
+    result["preliminary"] = preliminary(snapshots, references, masks, inputs, result)
+    from .photo_estimate import comparison
+    photo_check = comparison(snapshots, result["preliminary"]["cards"])
+    if photo_check:
+        result["preliminary"]["photo_check"] = photo_check
+    # Surface only schema-checked adapter responses, never use zones as grade inputs.
+    from .evidence_adapter import parse
+    for card, snapshot in zip(result["preliminary"]["cards"], snapshots, strict=True):
+        for attempt in snapshot.vision.attempts:
+            if attempt.prompt_variant == "structured_evidence":
+                answers = parse(attempt.raw_response)
+                for row in card["rows"]:
+                    row["adapter_check"] = answers.get(row["damage"])
     for photo, report, model in zip(result["photos"], reports, evidence, strict=True):
         photo.update(photo_id=report["image_sha256"], model_observations=model,
                      reference_status=report.get("reference_status"),

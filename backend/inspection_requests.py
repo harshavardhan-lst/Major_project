@@ -23,6 +23,13 @@ from . import progress
 KEY_PATTERN = re.compile(r"[A-Za-z0-9_-]{1,128}")
 
 
+def validate_request_key(http: Request, key: str | None):
+    if len(http.headers.getlist("idempotency-key")) > 1:
+        raise ApiError(422, "invalid_idempotency_key", "Send at most one Idempotency-Key header.")
+    if key is not None and not KEY_PATTERN.fullmatch(key):
+        raise ApiError(422, "invalid_idempotency_key", "Use 1–128 letters, digits, hyphens or underscores for the request key.")
+
+
 def conflict() -> ApiError:
     return ApiError(409, "idempotency_conflict", "This request key already belongs to a different upload.")
 
@@ -78,8 +85,6 @@ class InspectionRequests:
         self.stopping = Event()
 
     async def submit(self, http: Request, key: str | None, principal):
-        if key is not None and not KEY_PATTERN.fullmatch(key):
-            raise ApiError(422, "invalid_idempotency_key", "Use 1–128 letters, digits, hyphens or underscores for the request key.")
         if self.closing or self.admitted >= self.capacity:
             raise ApiError(503, "inspection_overloaded", "Inspection capacity is full. Wait and retry the same upload.", retry=2)
         self.admitted += 1

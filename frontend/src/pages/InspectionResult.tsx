@@ -1,3 +1,4 @@
+import DataView from '../components/DataView'
 import { CandidateReview } from '../components/CandidateReview'
 import { ArrowLeft, FlaskConical, Info, Printer, ShieldCheck } from 'lucide-react'
 import SavedPreview from '../components/SavedPreview'
@@ -6,7 +7,7 @@ import { Link, useParams } from 'react-router-dom'
 import InspectionDetails from '../components/InspectionDetails'
 import ReportDownloads from '../components/ReportDownloads'
 import ReviewForm from '../components/ReviewForm'
-import { EmptyState, ErrorNotice, LoadingBlock, PageHeading, ReportField as Field, ReviewBadge, SectionHeading, SeverityBadge } from '../components/ui'
+import { EmptyState, PageHeading, ReportField as Field, ReviewBadge, SectionHeading, SeverityBadge } from '../components/ui'
 import { useInspectionPreview } from '../hooks/useInspectionPreview'
 import { useResource } from '../hooks/useResource'
 import { api } from '../services/api'
@@ -41,9 +42,9 @@ export default function InspectionResult() {
 function Result({ id }: { id: string }) {
   const load = useCallback((signal: AbortSignal) => api.inspection(id, signal), [id])
   const state = useResource(load)
-  if (state.loading) return <LoadingBlock label="Loading inspection report" />
-  if (state.error) return <ErrorNotice message={state.error} retry={state.retry} />
-  return state.data ? <ReportView id={id} data={state.data} /> : null
+  return <DataView state={state} label="Loading inspection report" empty={!state.data}>
+    {state.data && <ReportView id={id} data={state.data} />}
+  </DataView>
 }
 
 function ReportView({ id, data }: { id: string; data: Inspection }) {

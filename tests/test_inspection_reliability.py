@@ -39,6 +39,20 @@ class ReliabilityTests(unittest.TestCase):
         return client.post("/api/inspections", files={"file": (filename, data or synthetic_png())},
                            headers={"Idempotency-Key": key} if key else None)
 
+    def test_retrieval_failure_is_scoped_to_one_photo(self):
+        from unittest.mock import Mock
+        from src.bridge_inspection.retrieval.references import RetrievalResult
+        ok = RetrievalResult("no_matches", "No matching protocol.")
+        for failure in (RetrievalResult("unavailable", "Query failed."), OSError("private-index-path")):
+            service = Mock()
+            service.knowledge.status = "ready"
+            service.knowledge.model_copy.return_value.status = "degraded"
+            service.retriever.retrieve.side_effect = [failure, ok]
+            first = InspectionService.retrieve(service, None, None)
+            self.assertEqual(first.status, "unavailable")
+            self.assertNotIn("private-index-path", first.explanation)
+            self.assertIs(InspectionService.retrieve(service, None, None), ok)
+
     def wait(self, predicate):
         deadline = monotonic() + 3
         while monotonic() < deadline:
@@ -272,6 +286,35 @@ class ReliabilityTests(unittest.TestCase):
             ids = {response.json()["report"]["inspection_id"] for response in responses}
             self.assertEqual(len(ids), 2)
             self.assertEqual(client.get("/api/inspections").json()["total"], 2)
+
+    def test_four_concurrent_writes_use_wal_timeout_and_close_connections(self):
+        with self.client(inspection_workers=4, inspection_queue=0) as client:
+            store = client.app.state.service.store
+            with store._connection() as conn:
+                self.assertEqual(conn.execute("PRAGMA journal_mode").fetchone()[0], "wal")
+                self.assertEqual(conn.execute("PRAGMA busy_timeout").fetchone()[0], 5000)
+            with self.assertRaises(sqlite3.ProgrammingError):
+                conn.execute("SELECT 1")
+            with self.assertRaises(RuntimeError), store._connection() as failed:
+                failed.execute("BEGIN IMMEDIATE")
+                raise RuntimeError("abort test transaction")
+            with self.assertRaises(sqlite3.ProgrammingError):
+                failed.execute("SELECT 1")
+
+            barrier = Barrier(4)
+            save = store.save
+
+            def concurrent_save(*args, **kwargs):
+                barrier.wait(timeout=8)
+                return save(*args, **kwargs)
+
+            with patch.object(store, "save", concurrent_save), ThreadPoolExecutor(max_workers=4) as pool:
+                futures = [pool.submit(self.post, client, f"write-{i}", synthetic_png(80 + i))
+                           for i in range(4)]
+                responses = [future.result(15) for future in futures]
+            self.assertEqual([r.status_code for r in responses], [201] * 4)
+            self.assertEqual(len({r.json()["report"]["inspection_id"] for r in responses}), 4)
+            self.assertEqual(client.get("/api/inspections").json()["total"], 4)
 
     def test_asgi_disconnect_releases_queue_but_keeps_running_worker(self):
         entered, release = Event(), Event()
