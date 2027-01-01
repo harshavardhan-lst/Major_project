@@ -72,6 +72,10 @@ def review(inputs: Review, request: Request, user: Engineer):
     references = [service.retrieve(r.vision.observation, r.visual_severity) for r in snapshots]
     masks = [bvdi_store.diagnostic(service.store, p.inspection_id, user.id) for p in inputs.photos]
     result["preliminary"] = preliminary(snapshots, references, masks, inputs, result)
+    from .photo_estimate import comparison
+    photo_check = comparison(snapshots, result["preliminary"]["cards"])
+    if photo_check:
+        result["preliminary"]["photo_check"] = photo_check
     # Surface only schema-checked adapter responses, never use zones as grade inputs.
     from .evidence_adapter import parse
     for card, snapshot in zip(result["preliminary"]["cards"], snapshots, strict=True):

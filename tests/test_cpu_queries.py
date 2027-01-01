@@ -29,11 +29,12 @@ class QueryTests(TestCase):
             for shade in (40, 180):
                 image = Image.new("L", (16, 16), shade)
                 job.observe(Path("upload.png"), image)
-                for call in job.request.call_args_list[-2:]:
+                self.assertEqual(job.request.call_args.args[3], "photo_impression_v1")
+                for call in job.request.call_args_list[-3:]:
                     self.assertEqual(call.args[2], encoded_image(image))
                     self.assertNotIn("_full_frame", call.args[1])
             self.assertEqual(encode.call_count, 2)
-            self.assertEqual(job.request.call_count, 4)
+            self.assertEqual(job.request.call_count, 6)
 
     def test_encoding_released_on_failed_probe(self):
         job = InspectionJob.__new__(InspectionJob)

@@ -3,7 +3,7 @@
 from dataclasses import replace
 from time import sleep
 from .progress import stage as progress
-from . import evidence_adapter
+from . import evidence_adapter, photo_estimate
 from .paging import PagingGuard
 from types import SimpleNamespace
 
@@ -114,7 +114,10 @@ class InspectionJob(EchoGuardJob):
             row["_full_frame"] = encoded_image(image)
             try:
                 attempts = self.guarded_detection(server, row, row["_full_frame"])
-                return self.evidence(server, row, image, attempts)
+                vision = self.evidence(server, row, image, attempts)
+                # Last call, with both LoRAs off. Never feed its answer back into screening.
+                attempt = photo_estimate.ask(self, server, row)
+                return replace(vision, attempts=(*vision.attempts, attempt))
             finally:
                 row.pop("_full_frame")
 
